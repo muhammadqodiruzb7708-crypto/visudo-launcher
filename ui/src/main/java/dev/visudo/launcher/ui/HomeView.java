@@ -29,9 +29,9 @@ final class HomeView extends View {
         Table menu = new Table();
         Label logo = app.label("VISUDO", t.logo, Theme.TEXT);
         menu.add(logo).left().padBottom(-6).row();
-        menu.add(app.label("LAUNCHER", t.title, Theme.ACCENT)).left().padLeft(3).padBottom(26).row();
+        menu.add(app.label("LAUNCHER", t.title, Theme.ACCENT)).left().padLeft(3).padBottom(app.platform.touch() ? 12 : 26).row();
 
-        TextButton play = app.button(account == null ? "O'ynash (demo)" : "O'ynash", t.primary, () -> {
+        TextButton play = app.button(account == null && app.launcher.canPlay() ? "O'ynash (demo)" : "O'ynash", t.primary, () -> {
             if (version != null) {
                 Dialogs.start(app, p -> app.launcher.play(version, p));
             }
@@ -54,7 +54,7 @@ final class HomeView extends View {
         last.add(app.button("Chiqish", t.normal, () -> Gdx.app.exit())).grow().uniformX().padLeft(8);
         menu.add(last).width(340).height(48).padTop(10).row();
 
-        root.pad(18, 44, 12, 22);
+        root.pad(app.platform.touch() ? 8 : 18, 44, app.platform.touch() ? 6 : 12, 22);
         Table top = new Table();
         top.add().growX();
         if (account == null) {

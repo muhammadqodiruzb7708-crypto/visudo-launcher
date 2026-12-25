@@ -120,6 +120,11 @@ final class Dialogs {
     }
 
     static void start(LauncherApp app, Work<GameSession> work) {
+        if (!app.launcher.canPlay()) {
+            message(app, "Telefonda hali ochilmaydi", "O'yinning o'zi hozircha kompyuterda ishlaydi, telefon uchun u keyingi bosqichda qo'shiladi. "
+                    + "Bu yerda serverlarni kuzatish va modlarni ko'rish mumkin.");
+            return;
+        }
         busy(app, "O'yin tayyorlanmoqda", work, app::started);
     }
 

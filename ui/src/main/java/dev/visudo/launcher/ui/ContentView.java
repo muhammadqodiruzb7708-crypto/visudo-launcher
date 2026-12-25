@@ -49,7 +49,9 @@ final class ContentView extends View {
                     version = v;
                     refresh();
                 }))).height(40).minWidth(100).padRight(8);
-        head.add(app.button("Papka", t.normal, () -> app.jobs.run(() -> app.launcher.folder(version), app.platform::open, app::fail))).height(40);
+        if (!app.platform.touch()) {
+            head.add(app.button("Papka", t.normal, () -> app.jobs.run(() -> app.launcher.folder(version), app.platform::open, app::fail))).height(40);
+        }
 
         Table tabs = new Table();
         tab(tabs, "Modlar", Modrinth.Kind.MOD);
@@ -91,7 +93,9 @@ final class ContentView extends View {
             foundRows(list);
         }
         root.add(app.scroll(list)).grow().row();
-        root.add(app.label("Boshqa saytdan yuklangan .jar yoki .zip faylni shu oynaga sudrab tashlang.", t.small, Theme.MUTED)).left().padTop(8);
+        if (!app.platform.touch()) {
+            root.add(app.label("Boshqa saytdan yuklangan .jar yoki .zip faylni shu oynaga sudrab tashlang.", t.small, Theme.MUTED)).left().padTop(8);
+        }
 
         if (version == null && problem == null) {
             app.jobs.run(app.launcher::playVersion, v -> {

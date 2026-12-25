@@ -32,6 +32,35 @@ final class SettingsView extends View {
         Table list = new Table();
         list.top().left();
 
+        if (!app.platform.touch()) {
+            computer(list, s);
+        }
+        Table versions = card(list, "Sinov versiyalari", "Snapshot, beta va alfa versiyalar ham ro'yxatlarda ko'rinadi.");
+        versions.add(toggle(s.snapshots, () -> {
+            s.snapshots = !s.snapshots;
+            Dialogs.save(app);
+            app.rebuild();
+        })).width(130).height(40).left().expandX();
+
+        Account a = app.launcher.accounts().current();
+        Table account = card(list, "Akkaunt", a == null ? "Kirilmagan" : a.name());
+        if (a == null) {
+            account.add(app.button("Akkauntga kirish", t.primary, () -> Dialogs.login(app))).height(42).left().expandX();
+        } else {
+            account.add(app.button("Chiqish", t.normal, () -> app.jobs.run(() -> {
+                app.launcher.accounts().signOut();
+                return null;
+            }, x -> {
+                app.wearSkin();
+                app.rebuild();
+            }, app::fail))).height(42).left().expandX();
+        }
+        root.add(app.scroll(list)).grow();
+    }
+
+    /** Settings that only mean something where the game itself runs. */
+    private void computer(Table list, Settings s) {
+        Theme t = app.theme();
         Table memory = card(list, "O'yin xotirasi", "Avtomatik qiymat kompyuterga qarab tanlanadi. Ko'p modli yig'mada ko'paytiring.");
         int most = Math.max(Settings.MIN_MEMORY + 512, Os.memoryMb() * 3 / 4 / 256 * 256);
         Slider slider = new Slider(Settings.MIN_MEMORY, most, 256, false, t.slider);
@@ -57,13 +86,6 @@ final class SettingsView extends View {
             app.rebuild();
         })).height(40).padLeft(6);
 
-        Table versions = card(list, "Sinov versiyalari", "Snapshot, beta va alfa versiyalar ham ro'yxatlarda ko'rinadi.");
-        versions.add(toggle(s.snapshots, () -> {
-            s.snapshots = !s.snapshots;
-            Dialogs.save(app);
-            app.rebuild();
-        })).width(130).height(40).left().expandX();
-
         Table java = card(list, "O'z Java dasturingiz", "Bo'sh qoldiring: har bir versiyaga kerakli Java o'zi yuklanadi.");
         TextField path = new TextField(s.javaPath, t.field);
         path.setMessageText("Avtomatik");
@@ -75,21 +97,6 @@ final class SettingsView extends View {
 
         Table files = card(list, "Fayllar", app.launcher.root().toString());
         files.add(app.button("Papkani ochish", t.normal, () -> app.platform.open(app.launcher.root()))).height(42).left().expandX();
-
-        Account a = app.launcher.accounts().current();
-        Table account = card(list, "Akkaunt", a == null ? "Kirilmagan" : a.name());
-        if (a == null) {
-            account.add(app.button("Akkauntga kirish", t.primary, () -> Dialogs.login(app))).height(42).left().expandX();
-        } else {
-            account.add(app.button("Chiqish", t.normal, () -> app.jobs.run(() -> {
-                app.launcher.accounts().signOut();
-                return null;
-            }, x -> {
-                app.wearSkin();
-                app.rebuild();
-            }, app::fail))).height(42).left().expandX();
-        }
-        root.add(app.scroll(list)).grow();
     }
 
     private Table card(Table list, String title, String text) {

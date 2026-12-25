@@ -247,7 +247,7 @@ final class Courtyard {
     private void face(FloatArray v, int x, int y, int z, int f, int tile, boolean lamp) {
         int[] s = FACES[f];
         float cell = 1f / Blocks.COLUMNS;
-        float inset = cell / Blocks.SIZE * 0.02f;
+        float inset = cell / Blocks.SIZE * 0.05f;
         for (int corner = 0; corner < 4; corner++) {
             int a = corner == 1 || corner == 2 ? 1 : -1;
             int b = corner >= 2 ? 1 : -1;

@@ -321,7 +321,8 @@ public final class LauncherApp extends ApplicationAdapter {
         if (width == 0 || height == 0) {
             return;
         }
-        float wanted = Math.max(0.6f, Math.min(width / 1080f, height / 640f));
+        // A finger needs more room than a mouse pointer.
+        float wanted = Math.max(0.6f, platform.touch() ? Math.min(width / 900f, height / 530f) : Math.min(width / 1080f, height / 640f));
         wanted = Math.round(wanted * 20) / 20f;
         boolean restyle = theme == null || wanted != scale;
         if (restyle) {

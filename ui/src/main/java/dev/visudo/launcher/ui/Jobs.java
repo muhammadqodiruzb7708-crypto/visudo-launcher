@@ -11,6 +11,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import javax.net.ssl.SSLException;
 
 /** Runs slow work away from the screen and brings the result back to it. */
 final class Jobs {
@@ -42,6 +43,9 @@ final class Jobs {
         }
         if (e instanceof UnknownHostException || e instanceof ConnectException || e instanceof SocketTimeoutException) {
             return "Internetga ulanib bo'lmadi. Tarmoqni tekshirib, qaytadan urinib ko'ring.";
+        }
+        if (e instanceof SSLException) {
+            return "Xavfsiz ulanish o'rnatilmadi. Qurilmaning sana va vaqti to'g'riligini tekshiring.";
         }
         if (e instanceof IOException && String.valueOf(e.getMessage()).contains("No space left")) {
             return "Diskda joy qolmagan.";
