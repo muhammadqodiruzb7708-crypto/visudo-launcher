@@ -1,24 +1,28 @@
 # Android
 
-**Hozir bor:** `android` moduli. Menyu, serverlar va Modrinth telefonda ishlaydi (Android 8 va yangirog'i). O'yinning o'zi ishga tushmaydi, launcher buni ochiq aytadi.
+O'yin telefonda [Amethyst-Android](https://github.com/AngelAuraMC/Amethyst-Android) dvigateli bilan ochiladi. Menyu, yuklash, dunyolar, serverlar va modlar o'zimizniki, kompyuterdagi bilan bir xil. Ulanishi: [engine/README.md](../engine/README.md).
 
-## O'yinni ishga tushirish rejasi
+## Qanday ishlaydi
 
-`core` va `ui` shu maqsadda ekran va tizimdan ajratilgan: menyu, dunyolar, serverlar va Modrinth qismi Android'da qayta yozilmaydi. Qiyin joyi o'yinning o'zi: Minecraft Java Android'da ishlashi uchun quyidagilar kerak.
+1. `core` versiyani, kutubxonalarni va resurslarni yuklaydi. LWJGL yuklanmaydi: u dvigatel bilan birga keladi.
+2. Kerakli Java (8, 17, 21 yoki 25) yo'q bo'lsa, Android nusxasi yuklanadi (taxminan 30 MB).
+3. `PhoneEngine` versiya faylini `files/engine/run/game` ga yozadi va o'yin ekranini alohida jarayonda ochadi.
 
-1. Android uchun yig'ilgan Java (8, 17, 21, 25), har bir protsessor turi uchun.
-2. Android uchun LWJGL. Diqqat: 26.4 GLFW o'rniga SDL kutubxonasini ishlatadi, eski versiyalar esa GLFW'ni.
-3. OpenGL'ni OpenGL ES'ga aylantiradigan qatlam (gl4es, MobileGlues va shunga o'xshash).
-4. Ekrandagi tugmalar: harakat, sakrash, inventar.
+## Cheklovlar
 
-Bularni noldan yozish oylab ish. Tayyor ochiq loyiha bor: [Amethyst-Android](https://github.com/AngelAuraMC/Amethyst-Android), PojavLauncher davomchisi. PojavLauncher LGPL-3.0 litsenziyasida. Taklif: uning ishga tushirish qismini alohida modul qilib ulash, menyu o'zimizniki bo'lib qoladi.
+- Android 8 va yangirog'i, OpenGL ES 3.
+- Mod yuklovchilardan faqat Fabric va Quilt. Forge va NeoForge o'rnatuvchisi kompyuter dasturi, uni telefonda ishga tushirish alohida vazifa.
+- Standart versiya 1.21.11. 26.2 va undan yangi versiyalar Zink (Vulkan) orqali ochiladi, dvigatel mualliflari ularni hali to'liq barqaror demaydi.
+- Sodium kabi grafika modlarini dvigatel rasman qo'llamaydi.
 
-Shartlar: litsenziya talablarini bajarish (manba kodi va mualliflar ko'rsatiladi), har bir qismning litsenziyasini alohida tekshirish.
+## Muammo bo'lsa
 
-Birinchi qadam: 1.21.11 ni ishga tushirish. Ikkinchi: 26.x va eski versiyalar.
+Sozlamalar > "Jurnalni yuborish": oxirgi o'yin jurnali istalgan ilova orqali yuboriladi. Tokenlar undan o'chiriladi. Qora ekran yoki yopilib qolishda avval Sozlamalar > "Grafika" ni almashtirib ko'ring.
 
-`core` da Android uchun almashtiriladigan joylar: `Os` (papkalar, xotira), `JavaRuntimes` (Java manbasi), `GameSession` (jarayon o'rniga ichki ishga tushirish).
+## Emulyatorda sinash
 
-## Eslatma
+`gradle :android:assembleRelease -PengineAbis=x86_64 -Pdemo=true`. "atd" turidagi Android tasvirlari oddiy oynalarni chizmaydi, avval: `adb shell setprop debug.hwui.drawing_enabled 1`.
+
+## Imzo
 
 Sinov `.apk` si yig'ilgan kompyuterning debug kaliti bilan imzolanadi. Boshqa kompyuterda yig'ilgani ustiga o'rnatilmaydi, avval eskisini o'chirish kerak. Haqiqiy chiqarish uchun egasi o'z kalitini yaratadi va uni repozitoriyga qo'ymaydi.

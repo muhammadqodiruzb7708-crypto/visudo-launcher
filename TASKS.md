@@ -9,14 +9,16 @@
 
 ## Navbatda
 
-1. [ ] Android'da o'yinning o'zini ishga tushirish (`docs/ANDROID.md`)
+1. [ ] Android: haqiqiy telefonlarda sinash, 26.2+ versiyalar, Forge va NeoForge (`docs/ANDROID.md`)
 2. [ ] Yordamchi mod: qo'shilgan resurspakni o'yinda o'zi yoqadi
 3. [ ] Yig'mani do'stga havola bilan ulashish, Modrinth yig'malari (.mrpack)
 4. [ ] CurseForge
 5. [ ] macOS va Linux uchun o'rnatuvchi (dmg, deb)
 6. [ ] Rus va ingliz tillari
+7. [ ] Menyudagi personajga o'z skinini qo'yish, launcherning o'z akkaunt tizimi (o'yin litsenziyasini almashtirmaydi)
 
 ## Tugagan
 
+- [x] Android'da o'yinning o'zi ochiladi, shisha dizayn (0.3.0)
 - [x] Forge, NeoForge va Quilt (0.2.0)
 - [x] Modlarni yangilash va orqaga qaytarish (0.2.0)

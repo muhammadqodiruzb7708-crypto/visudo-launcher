@@ -11,7 +11,8 @@
 - Litsenziyani chetlab o'tadigan rejim qo'shilmaydi. Akkaunt tekshirilmaguncha o'yin ochilmaydi. Rasmiy demo faqat `-Pdemo=true` sinov yig'masida, u tarqatilmaydi.
 - Mojang rasmlari, logotipi, shriftlari va boshqa modlarning kodi olinmaydi.
 - Token va kalitlar repozitoriyga, jurnalga yoki xato matniga tushmaydi.
-- `core` Android'da ham ishlashi kerak: `java.net.http`, AWT va Swing ishlatilmaydi.
+- `core` va `ui` Android 8 da ham ishlashi kerak: `java.net.http`, AWT, Swing va yangi Java metodlari ishlatilmaydi. Regex'da `}` belgisi `\\}` deb yoziladi, Android aks holda xato beradi.
+- Amethyst-Android kodi repozitoriyga ko'chirilmaydi, o'zgarish `engine/patches` ga yoziladi (LGPL-3.0, `engine/README.md`).
 - Internetdan kelgan fayl nomi faqat `FileTools.inside` yoki `FileTools.fileName` orqali ishlatiladi.
 - O'yinchining dunyosi hech qachon joyida yangi versiyaga o'tkazilmaydi, avval nusxa olinadi.
 
