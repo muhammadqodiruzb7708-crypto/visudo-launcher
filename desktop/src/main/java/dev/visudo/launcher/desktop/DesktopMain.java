@@ -1,0 +1,61 @@
+package dev.visudo.launcher.desktop;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
+import dev.visudo.launcher.core.BuildInfo;
+import dev.visudo.launcher.core.Launcher;
+import dev.visudo.launcher.core.Os;
+import dev.visudo.launcher.ui.LauncherApp;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Start on Windows, Linux and macOS. */
+public final class DesktopMain {
+    private DesktopMain() {
+    }
+
+    public static void main(String[] args) {
+        // Another data folder (a portable copy on a USB stick, tests): -Dvisudo.home=...
+        String home = System.getProperty("visudo.home");
+        Path root = home == null ? Os.CURRENT.defaultRoot() : Path.of(home);
+        Path official = Path.of(System.getProperty("visudo.official", Os.CURRENT.officialMinecraft().toString()));
+        float hour = Float.parseFloat(System.getProperty("visudo.hour", "-1"));
+        LauncherApp app = new LauncherApp(new Launcher(root, official, Os.CURRENT), DesktopMain::open, hour);
+
+        Lwjgl3ApplicationConfiguration c = new Lwjgl3ApplicationConfiguration();
+        c.setTitle(BuildInfo.NAME);
+        c.setWindowedMode(1280, 760);
+        c.setWindowSizeLimits(860, 540, -1, -1);
+        c.useVsync(true);
+        c.setForegroundFPS(60);
+        // The window sleeps while the game or another program is in front.
+        c.setIdleFPS(8);
+        c.disableAudio(true);
+        c.setBackBufferConfig(8, 8, 8, 8, 24, 0, 4);
+        c.setWindowListener(new Lwjgl3WindowAdapter() {
+            @Override
+            public void filesDropped(String[] files) {
+                app.filesDropped(files);
+            }
+        });
+        new Lwjgl3Application(app, c);
+    }
+
+    private static void open(Path path) {
+        Path target = path.toAbsolutePath();
+        String[] command = switch (Os.CURRENT.name()) {
+            case "windows" -> new String[] {"explorer.exe", target.toString()};
+            case "osx" -> new String[] {"open", target.toString()};
+            default -> new String[] {"xdg-open", target.toString()};
+        };
+        try {
+            if (Files.exists(target)) {
+                new ProcessBuilder(command).start();
+            }
+        } catch (java.io.IOException e) {
+            Gdx.app.error("visudo", "cannot open " + target, e);
+        }
+    }
+}

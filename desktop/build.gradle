@@ -1,0 +1,59 @@
+apply plugin: 'application'
+
+dependencies {
+    implementation project(':ui')
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    runtimeOnly "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    runtimeOnly "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+}
+
+def mac = System.getProperty('os.name').toLowerCase().contains('mac')
+
+application {
+    mainClass = 'dev.visudo.launcher.desktop.DesktopMain'
+    applicationName = 'visudo-launcher'
+    if (mac) {
+        applicationDefaultJvmArgs = ['-XstartOnFirstThread']
+    }
+}
+
+// One runnable file for all desktop systems: java -jar visudo-launcher-<version>.jar
+def fatJar = tasks.register('fatJar', Jar) {
+    archiveBaseName = 'visudo-launcher'
+    destinationDirectory = layout.buildDirectory.dir('dist')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class', 'META-INF/versions/*/module-info.class'
+    manifest {
+        attributes 'Main-Class': application.mainClass, 'Multi-Release': 'true', 'Enable-Native-Access': 'ALL-UNNAMED'
+    }
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+}
+
+assemble.dependsOn fatJar
+
+// A program with its own Java inside, for the system this runs on: gradle :desktop:appImage
+tasks.register('appImage', Exec) {
+    dependsOn fatJar
+    def input = layout.buildDirectory.dir('dist')
+    def output = layout.buildDirectory.dir('app')
+    inputs.dir(input)
+    outputs.dir(output)
+    doFirst {
+        delete output
+    }
+    def home = javaLauncher()
+    def command = [home, '--type', 'app-image', '--name', 'VisudoLauncher', '--app-version', '1.0.0',
+                   '--vendor', 'MQAH', '--input', input.get().asFile, '--dest', output.get().asFile,
+                   '--main-jar', "visudo-launcher-${project.version}.jar",
+                   '--add-modules', 'java.base,java.desktop,java.logging,java.management,jdk.management,jdk.unsupported,jdk.crypto.ec,jdk.zipfs']
+    if (mac) {
+        command += ['--java-options', '-XstartOnFirstThread']
+    }
+    commandLine command
+}
+
+def javaLauncher() {
+    return "${System.getProperty('java.home')}/bin/jpackage"
+}

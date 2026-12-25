@@ -1,0 +1,17 @@
+dependencies {
+    api "com.google.code.gson:gson:$gsonVersion"
+}
+
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('**/launcher.properties') {
+        expand(version: project.version)
+    }
+}
+
+// Starts the real game in demo mode (needs a display and the internet): gradle :core:smoke -Pgame=26.4.1
+tasks.register('smoke', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.visudo.launcher.core.SmokeMain'
+    args = [findProperty('game') ?: 'latest', findProperty('dir') ?: layout.buildDirectory.dir("smoke").get().asFile.path]
+}

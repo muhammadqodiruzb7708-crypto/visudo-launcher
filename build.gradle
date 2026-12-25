@@ -1,0 +1,22 @@
+subprojects {
+    apply plugin: 'java-library'
+
+    group = 'dev.visudo'
+    version = launcherVersion
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        // Java 17 class files: the oldest runtime the desktop build has to work with.
+        options.release = 17
+        options.compilerArgs += ['-Xlint:all', '-Xlint:-serial', '-Xlint:-options', '-Xlint:-processing']
+    }
+
+    dependencies {
+        testImplementation "org.junit.jupiter:junit-jupiter:$junitVersion"
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+    }
+}

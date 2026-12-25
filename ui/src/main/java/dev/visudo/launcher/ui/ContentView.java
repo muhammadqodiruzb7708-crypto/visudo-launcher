@@ -1,0 +1,240 @@
+package dev.visudo.launcher.ui;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.InputListener;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.ui.TextField;
+import dev.visudo.launcher.core.Modrinth;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** Mods, resource packs and shaders: from Modrinth, or a file dropped onto the window. */
+final class ContentView extends View {
+    private static final int PAGE = 20;
+
+    private String version;
+    /** Null = the list of what is installed. */
+    private Modrinth.Kind kind = Modrinth.Kind.MOD;
+    private String query = "";
+    private final List<Modrinth.Project> found = new ArrayList<>();
+    private int total = -1;
+    private List<Modrinth.Installed> installed = List.of();
+    private String problem;
+    /** Answers of an older search are thrown away. */
+    private int request;
+
+    ContentView(LauncherApp app) {
+        super(app);
+    }
+
+    @Override
+    Scene.Shot shot() {
+        return Scene.Shot.CONTENT;
+    }
+
+    @Override
+    void build(Table root) {
+        Theme t = app.theme();
+        root.pad(20, 40, 24, 40);
+        Table head = app.header(root, "Modlar va resurslar");
+        head.add(app.label("Versiya", t.small, Theme.MUTED)).padRight(8);
+        head.add(app.button(version == null ? "..." : version, t.chipButton, () -> Dialogs.version(app, "Qaysi versiya uchun?", null,
+                app.launcher::choices, v -> {
+                    version = v;
+                    refresh();
+                }))).height(40).minWidth(100).padRight(8);
+        head.add(app.button("Papka", t.normal, () -> app.jobs.run(() -> app.launcher.folder(version), app.platform::open, app::fail))).height(40);
+
+        Table tabs = new Table();
+        tab(tabs, "Modlar", Modrinth.Kind.MOD);
+        tab(tabs, "Resurspaklar", Modrinth.Kind.RESOURCE_PACK);
+        tab(tabs, "Shaderlar", Modrinth.Kind.SHADER);
+        tab(tabs, "O'rnatilgan" + (installed.isEmpty() ? "" : " (" + installed.size() + ")"), null);
+        if (kind != null) {
+            TextField search = new TextField(query, t.field);
+            search.setMessageText("Modrinth'dan qidirish, keyin Enter");
+            search.addListener(new InputListener() {
+                @Override
+                public boolean keyDown(InputEvent event, int key) {
+                    if (key == com.badlogic.gdx.Input.Keys.ENTER) {
+                        query = search.getText();
+                        find(false);
+                        app.rebuild();
+                        return true;
+                    }
+                    return false;
+                }
+            });
+            tabs.add(search).growX().height(42).padLeft(6);
+        } else {
+            tabs.add().growX();
+        }
+        root.add(tabs).growX().padBottom(10).row();
+
+        Table list = new Table();
+        list.top();
+        if (problem != null) {
+            list.add(app.wrapped(problem, t.body, Theme.BAD)).growX().pad(30);
+        } else if (kind == null) {
+            installedRows(list);
+        } else if (total < 0) {
+            list.add(app.label("Qidirilmoqda...", t.body, Theme.MUTED)).pad(30);
+        } else if (found.isEmpty()) {
+            list.add(app.label("Hech narsa topilmadi.", t.body, Theme.MUTED)).pad(30);
+        } else {
+            foundRows(list);
+        }
+        root.add(app.scroll(list)).grow().row();
+        root.add(app.label("Boshqa saytdan yuklangan .jar yoki .zip faylni shu oynaga sudrab tashlang.", t.small, Theme.MUTED)).left().padTop(8);
+
+        if (version == null && problem == null) {
+            app.jobs.run(app.launcher::playVersion, v -> {
+                version = v;
+                refresh();
+            }, message -> {
+                problem = message;
+                app.rebuild();
+            });
+        }
+    }
+
+    private void tab(Table tabs, String text, Modrinth.Kind which) {
+        TextButton b = app.button(text, app.theme().tab, () -> {
+            kind = which;
+            refresh();
+        });
+        b.setProgrammaticChangeEvents(false);
+        b.setChecked(kind == which);
+        tabs.add(b).height(42).padRight(6);
+    }
+
+    private void foundRows(Table list) {
+        Theme t = app.theme();
+        Set<String> have = new HashSet<>();
+        installed.forEach(i -> have.add(i.projectId()));
+        for (Modrinth.Project p : found) {
+            Table row = new Table();
+            row.setBackground(t.card);
+            Table text = new Table();
+            Table line = new Table();
+            line.add(app.shortened(p.title(), t.name, Theme.TEXT)).minWidth(0).left();
+            line.add(app.shortened(p.author() + "  ·  " + count(p.downloads()), t.small, Theme.ACCENT)).minWidth(0).padLeft(10).left();
+            line.add().growX();
+            text.add(line).growX().minWidth(0).left().row();
+            text.add(app.shortened(p.summary().replace('\n', ' '), t.small, Theme.MUTED)).growX().minWidth(0).left();
+            row.add(text).growX().minWidth(0);
+            if (have.contains(p.id())) {
+                row.add(app.label("O'rnatilgan", t.body, new Color(Theme.GOOD))).width(130).padLeft(10);
+            } else {
+                row.add(app.button("O'rnatish", t.primary, () -> install(p))).width(140).height(42).padLeft(10);
+            }
+            list.add(row).growX().padBottom(7).padRight(10).row();
+        }
+        if (found.size() < total) {
+            list.add(app.button("Yana ko'rsatish", t.normal, () -> find(true))).height(42).width(220).pad(6);
+        }
+    }
+
+    private void installedRows(Table list) {
+        Theme t = app.theme();
+        if (installed.isEmpty()) {
+            list.add(app.label("Bu versiyaga hali hech narsa o'rnatilmagan.", t.body, Theme.MUTED)).pad(30);
+        }
+        for (Modrinth.Installed i : installed) {
+            Table row = new Table();
+            row.setBackground(t.card);
+            row.add(app.shortened(i.title(), t.name, Theme.TEXT)).growX().minWidth(0).left();
+            row.add(app.label(kindName(i.kind()), t.small, Theme.ACCENT)).padLeft(10);
+            row.add(app.button("O'chirish", t.normal, () -> Dialogs.confirm(app, "O'chirish", i.title() + " " + version + " dan olib tashlanadi.",
+                    "O'chirish", () -> app.jobs.run(() -> {
+                        app.launcher.uninstall(version, i);
+                        return app.launcher.installed(version);
+                    }, now -> {
+                        installed = now;
+                        app.rebuild();
+                    }, app::fail)))).height(40).padLeft(12);
+            list.add(row).growX().padBottom(7).padRight(10).row();
+        }
+    }
+
+    private static String kindName(String kind) {
+        return switch (kind) {
+            case "MOD" -> "mod";
+            case "RESOURCE_PACK" -> "resurspak";
+            default -> "shader";
+        };
+    }
+
+    static String count(long n) {
+        return n >= 1_000_000 ? String.format(Locale.ROOT, "%.1f mln", n / 1e6) : n >= 1000 ? n / 1000 + " ming" : Long.toString(n);
+    }
+
+    private void refresh() {
+        problem = null;
+        app.jobs.run(() -> app.launcher.installed(version), now -> {
+            installed = now;
+            app.rebuild();
+        }, app::fail);
+        if (kind != null) {
+            find(false);
+        }
+        app.rebuild();
+    }
+
+    private void find(boolean more) {
+        int mine = ++request;
+        int offset = more ? found.size() : 0;
+        if (!more) {
+            found.clear();
+            total = -1;
+        }
+        Modrinth.Kind which = kind;
+        String text = query;
+        app.jobs.run(() -> app.launcher.search(which, text, version, offset, PAGE), page -> {
+            if (mine == request) {
+                found.addAll(page.projects());
+                total = page.total();
+                app.rebuild();
+            }
+        }, message -> {
+            if (mine == request) {
+                problem = message;
+                app.rebuild();
+            }
+        });
+    }
+
+    private void install(Modrinth.Project p) {
+        Modrinth.Kind which = kind;
+        Dialogs.busy(app, p.title(), progress -> app.launcher.install(which, p, version, progress), added -> after(which, added));
+    }
+
+    @Override
+    void filesDropped(List<Path> files) {
+        if (version == null) {
+            return;
+        }
+        Dialogs.busy(app, "Fayl qo'shilmoqda", progress -> {
+            List<Modrinth.Installed> added = new ArrayList<>();
+            for (Path f : files) {
+                added.add(app.launcher.addFile(f, version, progress));
+            }
+            return added;
+        }, added -> after(null, added));
+    }
+
+    private void after(Modrinth.Kind which, List<Modrinth.Installed> added) {
+        boolean running = app.launcher.running(version);
+        String names = String.join(", ", added.stream().map(Modrinth.Installed::title).toList());
+        String note = !running ? "" : which == Modrinth.Kind.RESOURCE_PACK
+                ? " O'yindagi resurspaklar ro'yxatida hozir ko'rinadi." : " O'yinni qayta ochganda ishlaydi.";
+        refresh();
+        app.say("Qo'shildi: " + names + "." + note, Theme.GOOD);
+    }
+}
