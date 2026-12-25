@@ -1,0 +1,250 @@
+package dev.visudo.launcher.core;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Everything the screens need. Methods that take a {@link Progress} or talk to the internet block, so they
+ * are called from a worker thread.
+ */
+public final class Launcher {
+    /** A server's answer together with the version we would join it with (null when it cannot be told). */
+    public record Probe(ServerPing.Status status, String version) {
+    }
+
+    private final Path root;
+    private final Path official;
+    private final Os os;
+    private final Settings settings;
+    private final Accounts accounts;
+    private final Servers servers;
+    private final Instances instances;
+    private final List<GameSession> sessions = new ArrayList<>();
+    private Versions versions;
+    private Protocols protocols;
+
+    public Launcher() {
+        this(Os.CURRENT.defaultRoot(), Os.CURRENT.officialMinecraft(), Os.CURRENT);
+    }
+
+    public Launcher(Path root, Path official, Os os) {
+        this.root = root.toAbsolutePath();
+        this.official = official;
+        this.os = os;
+        this.settings = Settings.load(this.root.resolve("settings.json"));
+        this.accounts = new Accounts(this.root.resolve("account.json"), BuildInfo.MICROSOFT_CLIENT_ID);
+        this.servers = new Servers(this.root.resolve("servers.json"));
+        this.instances = new Instances(this.root.resolve("instances"));
+    }
+
+    public Path root() {
+        return root;
+    }
+
+    public Settings settings() {
+        return settings;
+    }
+
+    public void saveSettings() throws IOException {
+        settings.save(root.resolve("settings.json"));
+    }
+
+    public Accounts accounts() {
+        return accounts;
+    }
+
+    public Servers servers() {
+        return servers;
+    }
+
+    public synchronized Versions versions() throws IOException {
+        if (versions == null) {
+            versions = Versions.load(root.resolve("cache/versions.json"));
+        }
+        return versions;
+    }
+
+    private synchronized Protocols protocols() throws IOException {
+        if (protocols == null) {
+            protocols = Protocols.load(root.resolve("cache/protocols.json"));
+        }
+        return protocols;
+    }
+
+    /** Versions to offer, newest first. */
+    public List<String> choices() throws IOException {
+        return (settings.snapshots ? versions().all() : versions().releases()).stream().map(Versions.Version::id).toList();
+    }
+
+    public String playVersion() throws IOException {
+        return settings.playVersion.isEmpty() ? versions().latestRelease() : settings.playVersion;
+    }
+
+    // --- worlds ---
+
+    public List<Worlds.World> worlds() throws IOException {
+        return Worlds.list(instances.all(), official, protocols());
+    }
+
+    /** Versions a world can be opened with: its own one first, then the newer ones. Older ones would damage it. */
+    public List<String> choicesFor(Worlds.World world) throws IOException {
+        Versions v = versions();
+        if (world.version() == null) {
+            return choices();
+        }
+        List<String> out = new ArrayList<>();
+        out.add(world.version());
+        List<String> newer = choices().stream().filter(id -> v.compare(id, world.version()) > 0).toList();
+        for (int i = newer.size() - 1; i >= 0; i--) {
+            out.add(newer.get(i));
+        }
+        return out;
+    }
+
+    /**
+     * Opens a world with the version that made it, or with a newer one the player picked. In the second case,
+     * and for worlds of the official launcher, a copy is opened and the original stays as it was.
+     */
+    public GameSession openWorld(Worlds.World world, String version, Progress progress) throws IOException, LauncherException {
+        Account account = accounts.ready();
+        if (world.version() != null && versions().compare(version, world.version()) < 0) {
+            throw new LauncherException("Dunyo " + world.version() + " da saqlangan, eskiroq " + version + " uni buzib qo'yadi.");
+        }
+        Instances.Instance instance = instances.get(version);
+        String folder = world.dir().getFileName().toString();
+        if (world.external() || !version.equals(world.instance())) {
+            // Prepared first: a failed download should not leave a useless copy behind.
+            prepare(instance, progress);
+            folder = Worlds.copyInto(world, instance, progress);
+        }
+        return start(instance, account, LaunchPlan.Target.world(folder), progress);
+    }
+
+    /** False when the version has no "open this world" option (before 1.20) and stops at its own menu. */
+    public boolean opensDirectly(String version) throws IOException, LauncherException {
+        return LaunchPlan.quickPlay(versions().json(version, root.resolve("versions")));
+    }
+
+    // --- servers ---
+
+    /** Asks the server which version it runs. */
+    public Probe probe(String address) throws IOException {
+        ServerAddress a = ServerAddress.parse(address);
+        ServerPing.Status status = ServerPing.ping(a, -1);
+        String version = protocols().forServer(status.protocol(), status.version(), versions());
+        if (version == null) {
+            // Some servers only repeat the number they were asked with: then the newest version is welcome too.
+            String latest = versions().latestRelease();
+            int protocol = protocols().protocolOf(latest);
+            if (protocol > 0 && ServerPing.ping(a, protocol).protocol() == protocol) {
+                version = latest;
+            }
+        }
+        return new Probe(status, version);
+    }
+
+    /** Joins with the server's own version, downloading it first when needed. */
+    public GameSession joinServer(Servers.Server server, Progress progress) throws IOException, LauncherException {
+        Account account = accounts.ready();
+        String version = server.version();
+        if (version == null) {
+            progress.stage("Server versiyasi so'ralmoqda");
+            try {
+                version = probe(server.address()).version();
+            } catch (IOException e) {
+                throw new LauncherException("Server javob bermadi: " + server.address(), e);
+            }
+            if (version == null) {
+                throw new LauncherException("Server versiyasi aniqlanmadi. Uni ro'yxatda qo'lda tanlang.");
+            }
+        }
+        return start(instances.get(version), account, LaunchPlan.Target.server(server.address()), progress);
+    }
+
+    // --- plain start ---
+
+    /** Starts a version at its own menu. Without an account this is the game's official demo. */
+    public GameSession play(String version, Progress progress) throws IOException, LauncherException {
+        Account account = accounts.current() == null ? null : accounts.ready();
+        return start(instances.get(version), account, LaunchPlan.Target.MENU, progress);
+    }
+
+    private Installer.Installed prepare(Instances.Instance instance, Progress progress) throws IOException, LauncherException {
+        Path ownJava = settings.javaPath.isBlank() ? null : Path.of(settings.javaPath);
+        if (ownJava != null && !Files.isRegularFile(ownJava)) {
+            throw new LauncherException("Sozlamalardagi Java topilmadi: " + ownJava);
+        }
+        return new Installer(root, os, versions()).install(instance.game(), instance.fabric(), ownJava, instance.dir(), progress);
+    }
+
+    private GameSession start(Instances.Instance instance, Account account, LaunchPlan.Target target, Progress progress)
+            throws IOException, LauncherException {
+        Installer.Installed ready = prepare(instance, progress);
+        progress.check();
+        progress.stage("Minecraft " + instance.game() + " ochilmoqda");
+        List<String> command = LaunchPlan.command(ready, account, target, instance.dir(), settings.effectiveMemory(), os);
+        GameSession session = GameSession.start(instance.game(), command, instance.dir());
+        synchronized (sessions) {
+            sessions.add(session);
+        }
+        return session;
+    }
+
+    public boolean running(String version) {
+        synchronized (sessions) {
+            sessions.removeIf(s -> !s.running());
+            return sessions.stream().anyMatch(s -> s.game().equals(version));
+        }
+    }
+
+    // --- mods, resource packs, shaders ---
+
+    public Modrinth.Page search(Modrinth.Kind kind, String text, String version, int offset, int limit) throws IOException {
+        return Modrinth.search(kind, text, version, offset, limit);
+    }
+
+    public List<Modrinth.Installed> installed(String version) throws IOException {
+        return Modrinth.installed(instances.get(version));
+    }
+
+    /** Works while the game runs as well: a resource pack shows up in the game's own list at once. */
+    public List<Modrinth.Installed> install(Modrinth.Kind kind, Modrinth.Project project, String version, Progress progress)
+            throws IOException, LauncherException {
+        return Modrinth.install(kind, project.id(), project.title(), instanceFor(kind, version, progress), progress);
+    }
+
+    /** Adds a mod, resource pack or shader file downloaded from any other site. */
+    public Modrinth.Installed addFile(Path file, String version, Progress progress) throws IOException, LauncherException {
+        Modrinth.Kind kind = Modrinth.kindOf(file);
+        Instances.Instance instance = instanceFor(kind, version, progress);
+        if (kind == Modrinth.Kind.SHADER) {
+            Modrinth.requireIris(instance, progress);
+        }
+        return Modrinth.addFile(file, kind, instance);
+    }
+
+    /** Mods and shaders need Fabric; resource packs work with the plain game. */
+    private Instances.Instance instanceFor(Modrinth.Kind kind, String version, Progress progress) throws IOException, LauncherException {
+        Instances.Instance instance = instances.get(version);
+        if (kind == Modrinth.Kind.RESOURCE_PACK || instance.fabric() != null) {
+            return instance;
+        }
+        progress.stage("Fabric tayyorlanmoqda");
+        return instances.withFabric(instance, Fabric.newestLoader(version));
+    }
+
+    public boolean hasFabric(String version) throws IOException {
+        return instances.get(version).fabric() != null;
+    }
+
+    public Path folder(String version) throws IOException {
+        return instances.get(version).dir();
+    }
+
+    public void uninstall(String version, Modrinth.Installed item) throws IOException {
+        Modrinth.remove(instances.get(version), item);
+    }
+}
