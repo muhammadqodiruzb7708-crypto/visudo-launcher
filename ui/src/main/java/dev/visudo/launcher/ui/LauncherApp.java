@@ -6,17 +6,20 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import dev.visudo.launcher.core.Account;
@@ -37,6 +40,7 @@ public final class LauncherApp extends ApplicationAdapter {
     private final float fixedHour;
     private final List<GameSession> games = new ArrayList<>();
     private Scene scene;
+    private Glass glass;
     private Stage stage;
     private ScreenViewport viewport;
     private Theme theme;
@@ -59,6 +63,7 @@ public final class LauncherApp extends ApplicationAdapter {
     @Override
     public void create() {
         scene = new Scene(fixedHour);
+        glass = new Glass();
         viewport = new ScreenViewport();
         stage = new Stage(viewport);
         stage.addListener(new InputListener() {
@@ -121,7 +126,16 @@ public final class LauncherApp extends ApplicationAdapter {
         root = new Table();
         root.setFillParent(true);
         stage.addActor(root);
-        view.build(root);
+        if (view instanceof HomeView) {
+            view.build(root);
+        } else {
+            // Inner screens lie on one pane of glass; the scene stays visible around it.
+            Table page = new Table();
+            page.setBackground(theme.panel);
+            page.pad(14, 20, 16, 12);
+            root.pad(12).add(page).width(Math.min(1000, stage.getWidth() - 48)).growY();
+            view.build(page);
+        }
         if (overlayContent != null) {
             showOverlay();
         }
@@ -217,10 +231,43 @@ public final class LauncherApp extends ApplicationAdapter {
         return b;
     }
 
+    /** One sign as a picture: as text it would stand on a line that the icon font does not really have. */
+    Image sign(String sign, BitmapFont font, Color color) {
+        BitmapFont.Glyph g = font.getData().getGlyph(sign.charAt(0));
+        float k = font.getScaleX();
+        TextureRegionDrawable d = new TextureRegionDrawable(new TextureRegion(font.getRegion(g.page).getTexture(), g.u, g.v2, g.u2, g.v));
+        d.setMinWidth(g.width * k);
+        d.setMinHeight(g.height * k);
+        Image image = new Image(d);
+        image.setColor(color);
+        image.setTouchable(Touchable.disabled);
+        return image;
+    }
+
+    /** A button with a sign before its text. */
+    TextButton iconButton(String sign, String text, TextButton.TextButtonStyle style, Runnable action) {
+        TextButton b = button(text, style, action);
+        b.clearChildren();
+        b.add(sign(sign, theme.icon, style.fontColor)).padRight(text.isEmpty() ? 0 : 9);
+        if (!text.isEmpty()) {
+            b.add(b.getLabel());
+        }
+        return b;
+    }
+
+    /** A square button with a big sign above its text. */
+    TextButton tile(String sign, String text, Runnable action) {
+        TextButton b = button(text, theme.normal, action);
+        b.clearChildren();
+        b.add(sign(sign, theme.iconBig, Theme.ACCENT)).padBottom(8).row();
+        b.add(b.getLabel());
+        return b;
+    }
+
     /** Top line of an inner screen: back, title, and room for more on the right. */
     Table header(Table to, String title) {
         Table line = new Table();
-        line.add(button("< Orqaga", theme.quiet, this::home)).padRight(14);
+        line.add(iconButton(Icons.BACK, "", theme.normal, this::home)).size(46, 42).padRight(14);
         line.add(label(title, theme.title, Theme.TEXT)).left();
         line.add().growX();
         to.add(line).growX().padBottom(12).row();
@@ -336,10 +383,11 @@ public final class LauncherApp extends ApplicationAdapter {
                 theme.dispose();
             }
             scale = wanted;
-            theme = new Theme(scale);
+            theme = new Theme(scale, glass);
             viewport.setUnitsPerPixel(1 / scale);
         }
         viewport.update(width, height, true);
+        glass.measure(stage.getWidth(), stage.getHeight(), 1 / scale);
         rebuild();
     }
 
@@ -352,7 +400,7 @@ public final class LauncherApp extends ApplicationAdapter {
             return;
         }
         scene.update(dt, Gdx.input.getX() * 2f / w - 1, 1 - Gdx.input.getY() * 2f / h);
-        scene.render(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        glass.behind(scene, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         watchGames(dt);
         stage.act(dt);
         stage.draw();
@@ -362,6 +410,7 @@ public final class LauncherApp extends ApplicationAdapter {
     public void dispose() {
         stage.dispose();
         scene.dispose();
+        glass.dispose();
         theme.dispose();
     }
 }

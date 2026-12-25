@@ -64,7 +64,7 @@ final class Dialogs {
             p.add(app.label("Minecraft " + game.game() + " to'xtab qoldi", app.theme().title, Theme.TEXT)).left().padBottom(10).row();
             p.add(app.wrapped(String.valueOf(game.problem()), app.theme().body, Theme.MUTED)).width(480).padBottom(18).row();
             Table line = new Table();
-            line.add(app.button("Jurnalni ochish", app.theme().normal, () -> app.platform.open(game.log()))).width(180).height(44).padRight(8);
+            line.add(app.button(app.platform.touch() ? "Jurnalni yuborish" : "Jurnalni ochish", app.theme().normal, () -> app.platform.open(game.log()))).width(180).height(44).padRight(8);
             line.add(app.button("Yaxshi", app.theme().primary, app::closeOverlay)).width(150).height(44);
             p.add(line).right();
         });
@@ -122,11 +122,6 @@ final class Dialogs {
     }
 
     static void start(LauncherApp app, Work<GameSession> work) {
-        if (!app.launcher.canPlay()) {
-            message(app, "Telefonda hali ochilmaydi", "O'yinning o'zi hozircha kompyuterda ishlaydi, telefon uchun u keyingi bosqichda qo'shiladi. "
-                    + "Bu yerda serverlarni kuzatish va modlarni ko'rish mumkin.");
-            return;
-        }
         if (app.launcher.accounts().current() == null && !BuildInfo.DEMO) {
             login(app);
             return;
@@ -151,12 +146,12 @@ final class Dialogs {
             Consumer<String> fill = text -> {
                 list.clearChildren();
                 if (automatic != null && text.isEmpty()) {
-                    list.add(app.button(automatic, t.primary, () -> choose(app, picked, null))).growX().height(40).padBottom(6).row();
+                    list.add(app.button(automatic, t.primary, () -> choose(app, picked, null))).growX().height(40).padBottom(6).padRight(10).row();
                 }
                 int shown = 0;
                 for (String v : all) {
                     if (v.toLowerCase(Locale.ROOT).contains(text) && shown++ < 120) {
-                        list.add(app.button(v, t.line, () -> choose(app, picked, v))).growX().height(38).padBottom(5).row();
+                        list.add(app.button(v, t.line, () -> choose(app, picked, v))).growX().height(38).padBottom(5).padRight(10).row();
                     }
                 }
                 if (shown == 0) {

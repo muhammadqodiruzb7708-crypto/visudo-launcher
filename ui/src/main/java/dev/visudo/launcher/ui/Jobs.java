@@ -29,7 +29,7 @@ final class Jobs {
                 Gdx.app.postRunnable(() -> done.accept(result));
             } catch (CancellationException e) {
                 // The player asked for it.
-            } catch (Exception e) {
+            } catch (Exception | LinkageError | OutOfMemoryError e) {
                 Gdx.app.error("visudo", "job failed", e);
                 String message = explain(e);
                 Gdx.app.postRunnable(() -> failed.accept(message));
@@ -37,7 +37,7 @@ final class Jobs {
         });
     }
 
-    static String explain(Exception e) {
+    static String explain(Throwable e) {
         if (e instanceof LauncherException) {
             return e.getMessage();
         }

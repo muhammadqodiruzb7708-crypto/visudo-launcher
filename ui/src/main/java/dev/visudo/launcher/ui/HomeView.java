@@ -1,14 +1,12 @@
 package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
-import com.badlogic.gdx.utils.Align;
 import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.BuildInfo;
 
-/** The first screen: a plain menu on the left, the player on the right. */
+/** The first screen: a pane of glass on the left, the player on the right. */
 final class HomeView extends View {
     private String version;
 
@@ -26,12 +24,16 @@ final class HomeView extends View {
         Theme t = app.theme();
         Account account = app.launcher.accounts().current();
 
+        boolean touch = app.platform.touch();
         Table menu = new Table();
-        Label logo = app.label("VISUDO", t.logo, Theme.TEXT);
-        menu.add(logo).left().padBottom(-6).row();
-        menu.add(app.label("LAUNCHER", t.title, Theme.ACCENT)).left().padLeft(3).padBottom(app.platform.touch() ? 12 : 26).row();
+        menu.setBackground(t.panel);
+        menu.pad(18, 20, 20, 20);
+        Table title = new Table();
+        title.add(app.label("VISUDO", t.logo, Theme.TEXT)).left();
+        title.add(app.label("LAUNCHER", t.small, Theme.ACCENT)).left().bottom().padLeft(8).padBottom(13).expandX();
+        menu.add(title).growX().colspan(2).padTop(-8).padBottom(touch ? 6 : 12).row();
 
-        TextButton play = app.button(account == null && BuildInfo.DEMO && app.launcher.canPlay() ? "O'ynash (demo)" : "O'ynash", t.primary, () -> {
+        TextButton play = app.iconButton(Icons.PLAY, account == null && BuildInfo.DEMO ? "O'ynash (demo)" : "O'ynash", t.primary, () -> {
             if (version != null) {
                 Dialogs.start(app, p -> app.launcher.play(version, p));
             }
@@ -44,34 +46,39 @@ final class HomeView extends View {
                 }));
         Table first = new Table();
         first.add(play).grow();
-        first.add(choose).width(92).growY().padLeft(6);
-        menu.add(first).width(340).height(54).padBottom(8).row();
-        item(menu, "Yakka o'yin", () -> app.open(new WorldsView(app)));
-        item(menu, "Serverlar", () -> app.open(new ServersView(app)));
-        item(menu, "Modlar va resurslar", () -> app.open(new ContentView(app)));
-        Table last = new Table();
-        last.add(app.button("Sozlamalar", t.normal, () -> app.open(new SettingsView(app)))).grow().uniformX();
-        last.add(app.button("Chiqish", t.normal, () -> Gdx.app.exit())).grow().uniformX().padLeft(8);
-        menu.add(last).width(340).height(48).padTop(10).row();
+        first.add(choose).width(104).growY().padLeft(10);
+        menu.add(first).growX().height(58).colspan(2).padBottom(10).row();
+        float tall = touch ? 86 : 96;
+        menu.add(app.tile(Icons.WORLD, "Yakka o'yin", () -> app.open(new WorldsView(app)))).size(170, tall);
+        menu.add(app.tile(Icons.SERVER, "Serverlar", () -> app.open(new ServersView(app)))).size(170, tall).padLeft(10).row();
+        menu.add(app.tile(Icons.MODS, "Modlar", () -> app.open(new ContentView(app)))).size(170, tall).padTop(10);
+        menu.add(app.tile(Icons.SETTINGS, "Sozlamalar", () -> app.open(new SettingsView(app)))).size(170, tall).padTop(10).padLeft(10).row();
 
-        root.pad(app.platform.touch() ? 8 : 18, 44, app.platform.touch() ? 6 : 12, 22);
+        root.pad(touch ? 14 : 20, touch ? 36 : 40, touch ? 8 : 12, touch ? 24 : 22);
         Table top = new Table();
         top.add().growX();
         if (account == null) {
-            top.add(app.button("Akkauntga kirish", t.chipButton, () -> Dialogs.login(app))).height(36);
+            top.add(app.iconButton(Icons.USER, "Akkauntga kirish", t.chipButton, () -> Dialogs.login(app))).height(40);
         } else {
-            Label name = app.label(account.name(), t.body, Theme.TEXT);
-            Label.LabelStyle style = new Label.LabelStyle(name.getStyle());
-            style.background = t.chip;
-            name.setStyle(style);
-            top.add(name).height(36);
+            Table name = new Table();
+            name.setBackground(t.chip);
+            name.add(app.sign(Icons.USER, t.icon, Theme.ACCENT)).padRight(8);
+            name.add(app.label(account.name(), t.button, Theme.TEXT));
+            top.add(name).height(40);
         }
-        root.add(top).growX().row();
-        root.add(menu).left().expand().row();
-        Table bottom = new Table();
-        bottom.add(app.label(BuildInfo.NAME + " " + BuildInfo.VERSION, t.small, Theme.MUTED)).left().expandX();
-        bottom.add(app.label("Rasmiy Minecraft mahsuloti emas. Mojang yoki Microsoft bilan bog'liq emas.", t.small, Theme.MUTED)).align(Align.right);
-        root.add(bottom).growX();
+        if (!touch) {
+            // A phone app is left with the phone's own gesture.
+            top.add(app.iconButton(Icons.LEAVE, "", t.chipButton, () -> Gdx.app.exit())).size(44, 40).padLeft(8);
+        }
+        Table side = new Table();
+        side.add(top).growX().expandY().top().row();
+        Table note = new Table();
+        note.setBackground(t.chip);
+        note.add(app.label(BuildInfo.NAME + " " + BuildInfo.VERSION + "  ·  Rasmiy Minecraft mahsuloti emas", t.small, Theme.MUTED)).right().row();
+        note.add(app.label("Mojang yoki Microsoft bilan bog'liq emas", t.small, Theme.MUTED)).right();
+        side.add(note).right();
+        root.add(menu).left().center();
+        root.add(side).grow();
 
         if (version == null) {
             app.jobs.run(app.launcher::playVersion, v -> {
@@ -79,9 +86,5 @@ final class HomeView extends View {
                 choose.setText(v);
             }, message -> app.say(message, Theme.BAD));
         }
-    }
-
-    private void item(Table menu, String text, Runnable action) {
-        menu.add(app.button(text, app.theme().normal, action)).width(340).height(48).padBottom(8).row();
     }
 }

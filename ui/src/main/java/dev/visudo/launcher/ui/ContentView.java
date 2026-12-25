@@ -50,7 +50,6 @@ final class ContentView extends View {
     @Override
     void build(Table root) {
         Theme t = app.theme();
-        root.pad(20, 40, 24, 40);
         Table head = app.header(root, "Modlar va resurslar");
         head.add(app.label("Versiya", t.small, Theme.MUTED)).padRight(8);
         head.add(app.button(version == null ? "..." : version, t.chipButton, () -> Dialogs.version(app, "Qaysi versiya uchun?", null,
@@ -110,7 +109,12 @@ final class ContentView extends View {
             foundRows(list);
         }
         root.add(app.scroll(list)).grow().row();
-        if (!app.platform.touch()) {
+        if (app.platform.touch()) {
+            Table file = new Table();
+            file.add(app.label("Boshqa saytdan .jar yoki .zip yukladingizmi?", t.small, Theme.MUTED)).padRight(12);
+            file.add(app.iconButton(Icons.PLUS, "Fayldan qo'shish", t.chipButton, () -> app.platform.pick(f -> filesDropped(List.of(f))))).height(38);
+            root.add(file).left().padTop(8);
+        } else {
             root.add(app.label("Boshqa saytdan yuklangan .jar yoki .zip faylni shu oynaga sudrab tashlang.", t.small, Theme.MUTED)).left().padTop(8);
         }
 
@@ -140,7 +144,7 @@ final class ContentView extends View {
             return;
         }
         Dialogs.pick(app, "Mod yuklovchi", version + " uchun. Har bir mod aniq bir yuklovchi uchun yoziladi. Almashtirsangiz, hozirgi modlar "
-                + "o'chmaydi, faqat chetga olib qo'yiladi.", List.of(Loader.values()), Loader::title, loader, picked -> {
+                + "o'chmaydi, faqat chetga olib qo'yiladi.", app.launcher.loaders(), Loader::title, loader, picked -> {
                     if (picked != loader) {
                         Dialogs.busy(app, picked.title(), p -> {
                             app.launcher.setLoader(version, picked, p);
