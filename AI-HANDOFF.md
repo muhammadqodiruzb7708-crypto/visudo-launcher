@@ -19,6 +19,6 @@ Linux'da, virtual ekranda (dasturiy OpenGL) haqiqiy o'yin bilan tekshirildi, ham
 
 - Microsoft login: ilova raqami yo'q, kod biror marta ham haqiqiy akkaunt bilan ishlamagan.
 - Haqiqiy serverga kirish va yakka dunyoni launcher tugmasi bilan ochish: akkaunt kerak.
-- Windows va macOS'da ishga tushirish (faqat CI yig'adi).
+- Windows va macOS: hali yig'ilmagan ham. `docs/ci-build.yml` ni `.github/workflows/build.yml` ga ko'chirish kerak, ulagichda bunga ruxsat yo'q edi.
 - Haqiqiy videokarta, shaderlar (Iris), fayl sudrab tashlash.
 - Internetdagi server va DNS SRV: bu muhitdan faqat https ochiq edi.
