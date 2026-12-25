@@ -40,6 +40,11 @@ public final class Launcher {
         this.instances = new Instances(this.root.resolve("instances"));
     }
 
+    /** False on phones: the game itself does not run there yet. Lists, servers and downloads work. */
+    public boolean canPlay() {
+        return !os.name().equals("android");
+    }
+
     public Path root() {
         return root;
     }
@@ -182,6 +187,9 @@ public final class Launcher {
 
     private GameSession start(Instances.Instance instance, Account account, LaunchPlan.Target target, Progress progress)
             throws IOException, LauncherException {
+        if (!canPlay()) {
+            throw new LauncherException("Telefonda o'yin hali ishga tushmaydi.");
+        }
         Installer.Installed ready = prepare(instance, progress);
         progress.check();
         progress.stage("Minecraft " + instance.game() + " ochilmoqda");

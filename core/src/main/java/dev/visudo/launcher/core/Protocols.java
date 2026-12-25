@@ -34,7 +34,7 @@ public final class Protocols {
     static Protocols builtIn() throws IOException {
         try (InputStream in = Protocols.class.getResourceAsStream("/dev/visudo/launcher/protocols.json")) {
             List<Row> rows = new ArrayList<>();
-            for (JsonElement e : Json.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonArray()) {
+            for (JsonElement e : Json.parse(new String(Http.readAll(in), StandardCharsets.UTF_8)).getAsJsonArray()) {
                 JsonArray a = e.getAsJsonArray();
                 rows.add(new Row(a.get(0).getAsString(), a.get(1).getAsInt(), a.get(2).getAsInt()));
             }

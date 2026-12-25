@@ -1,4 +1,8 @@
-# Android rejasi
+# Android
+
+**Hozir bor:** `android` moduli. Menyu, serverlar va Modrinth telefonda ishlaydi (Android 8 va yangirog'i). O'yinning o'zi ishga tushmaydi, launcher buni ochiq aytadi.
+
+## O'yinni ishga tushirish rejasi
 
 `core` va `ui` shu maqsadda ekran va tizimdan ajratilgan: menyu, dunyolar, serverlar va Modrinth qismi Android'da qayta yozilmaydi. Qiyin joyi o'yinning o'zi: Minecraft Java Android'da ishlashi uchun quyidagilar kerak.
 
@@ -11,6 +15,10 @@ Bularni noldan yozish oylab ish. Tayyor ochiq loyiha bor: [Amethyst-Android](htt
 
 Shartlar: litsenziya talablarini bajarish (manba kodi va mualliflar ko'rsatiladi), har bir qismning litsenziyasini alohida tekshirish.
 
-Birinchi qadam: `android` moduli, `ui` telefonda ochiladi. Ikkinchi: 1.21.11 ni ishga tushirish. Uchinchi: 26.x va eski versiyalar.
+Birinchi qadam: 1.21.11 ni ishga tushirish. Ikkinchi: 26.x va eski versiyalar.
 
-`core` da Android uchun almashtiriladigan joylar: `Os` (papkalar, xotira), `JavaRuntimes` (Java manbasi), `GameSession` (jarayon o'rniga ichki ishga tushirish), `HexFormat` (Android 14 dan eski tizimlarda yo'q).
+`core` da Android uchun almashtiriladigan joylar: `Os` (papkalar, xotira), `JavaRuntimes` (Java manbasi), `GameSession` (jarayon o'rniga ichki ishga tushirish).
+
+## Eslatma
+
+Sinov `.apk` si yig'ilgan kompyuterning debug kaliti bilan imzolanadi. Boshqa kompyuterda yig'ilgani ustiga o'rnatilmaydi, avval eskisini o'chirish kerak. Haqiqiy chiqarish uchun egasi o'z kalitini yaratadi va uni repozitoriyga qo'ymaydi.

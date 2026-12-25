@@ -153,7 +153,7 @@ public final class MicrosoftLogin {
     }
 
     private static String firstLine(String s) {
-        return s.lines().findFirst().orElse("");
+        return s.split("\\R", 2)[0];
     }
 
     private static void sleep(long ms) throws IOException {

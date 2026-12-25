@@ -1,6 +1,6 @@
 # Visudo Launcher
 
-Minecraft: Java Edition uchun bepul launcher. Java 17+, libGDX. Windows, Linux va macOS; Android keyingi bosqich ([docs/ANDROID.md](docs/ANDROID.md)).
+Minecraft: Java Edition uchun bepul launcher. Java 17+, libGDX. Windows, Linux, macOS va Android. Android'da hozircha menyu, serverlar va Modrinth ishlaydi, o'yinning o'zi keyingi bosqichda ([docs/ANDROID.md](docs/ANDROID.md)).
 
 > Rasmiy Minecraft mahsuloti emas. Mojang yoki Microsoft tomonidan tasdiqlanmagan va ular bilan bog'liq emas.
 
@@ -25,6 +25,8 @@ O'ynash uchun Minecraft sotib olingan Microsoft akkaunt kerak. Kirish hozircha o
 gradle build                 # testlar va desktop/build/dist/visudo-launcher-<versiya>.jar
 gradle :desktop:run          # ishga tushirish
 gradle :desktop:appImage     # ichida Java bor dastur (shu tizim uchun)
+gradle :desktop:windowsSetup # VisudoLauncher-Setup.exe, istalgan tizimda yig'iladi (NSIS kerak)
+gradle :android:assembleRelease     # .apk, Android SDK kerak (ANDROID_HOME)
 gradle :core:smoke -Pgame=1.21.11   # haqiqiy o'yinni demo rejimida ochib ko'rish
 ```
 
@@ -36,6 +38,7 @@ Sozlamalar: `-Dvisudo.home=<papka>` ma'lumotlar joyi, `-Dvisudo.hour=20` sahna s
 
 - `core`: o'yinni yuklash va ochish, dunyolar, serverlar, Modrinth, login. Ekranga bog'liq emas, testlari bor.
 - `ui`: menyu, 3D sahna, ekranlar (libGDX). Barcha rasm va skin kodda chizilgan, o'yindan hech narsa olinmagan.
-- `desktop`: Windows, Linux va macOS uchun ishga tushirish.
+- `desktop`: Windows, Linux va macOS uchun ishga tushirish, belgi va Windows o'rnatuvchisi.
+- `android`: telefon uchun ishga tushirish.
 
 Protokol jadvali: [PrismarineJS/minecraft-data](https://github.com/PrismarineJS/minecraft-data) (MIT). Shriftlar: Pixelify Sans, Fira Sans (OFL).

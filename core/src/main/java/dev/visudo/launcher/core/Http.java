@@ -1,6 +1,7 @@
 package dev.visudo.launcher.core;
 
 import com.google.gson.JsonObject;
+import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,7 +15,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.StringJoiner;
 
@@ -31,6 +31,16 @@ public final class Http {
         boolean ok() {
             return status >= 200 && status < 300;
         }
+    }
+
+    /** InputStream.readAllBytes() only exists since Android 13. */
+    static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[16 * 1024];
+        for (int n; (n = in.read(buffer)) >= 0; ) {
+            out.write(buffer, 0, n);
+        }
+        return out.toByteArray();
     }
 
     static String encode(String value) {
@@ -58,7 +68,7 @@ public final class Http {
             try {
                 HttpURLConnection c = open(url);
                 try (InputStream in = body(c, url)) {
-                    return in.readAllBytes();
+                    return readAll(in);
                 }
             } catch (FileNotFoundException e) {
                 throw e;
@@ -85,7 +95,7 @@ public final class Http {
         }
         int status = c.getResponseCode();
         try (InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream()) {
-            return new Response(status, in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            return new Response(status, in == null ? "" : new String(readAll(in), StandardCharsets.UTF_8));
         }
     }
 
@@ -110,7 +120,7 @@ public final class Http {
                         progress.add(n);
                     }
                 }
-                String actual = HexFormat.of().formatHex(digest.digest());
+                String actual = hex(digest.digest());
                 if (sha1 != null && !sha1.isEmpty() && !sha1.equalsIgnoreCase(actual)) {
                     throw new IOException("the file is damaged (hash differs): " + url);
                 }
@@ -136,7 +146,15 @@ public final class Http {
                 digest.update(buffer, 0, n);
             }
         }
-        return HexFormat.of().formatHex(digest.digest());
+        return hex(digest.digest());
+    }
+
+    private static String hex(byte[] data) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : data) {
+            out.append(Character.forDigit(b >> 4 & 15, 16)).append(Character.forDigit(b & 15, 16));
+        }
+        return out.toString();
     }
 
     private static MessageDigest sha1() {
