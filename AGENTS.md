@@ -1,0 +1,24 @@
+# AI lar uchun yo'riqnoma (ish boshlashdan OLDIN to'liq o'qing)
+
+## Egasi nimani xohlaydi
+
+- 100% bepul Minecraft launcher, Java'da. Android, Windows, Linux, macOS.
+- Sodda menyu va oldida personaj. Server va dunyo versiyasi o'zi aniqlansin.
+- Sifat sondan muhim. `TODO` va yarim kod qoldirilmaydi.
+
+## Qoidalar
+
+- Litsenziyani chetlab o'tadigan rejim qo'shilmaydi. Akkauntsiz faqat rasmiy demo ochiladi.
+- Mojang rasmlari, logotipi, shriftlari va boshqa modlarning kodi olinmaydi.
+- Token va kalitlar repozitoriyga, jurnalga yoki xato matniga tushmaydi.
+- `core` Android'da ham ishlashi kerak: `java.net.http`, AWT va Swing ishlatilmaydi.
+- Internetdan kelgan fayl nomi faqat `FileTools.inside` yoki `FileTools.fileName` orqali ishlatiladi.
+- O'yinchining dunyosi hech qachon joyida yangi versiyaga o'tkazilmaydi, avval nusxa olinadi.
+
+## Ish tartibi
+
+1. `AGENTS.md`, `TASKS.md`, `AI-HANDOFF.md` ni o'qing, ochiq pull requestlarni ko'ring.
+2. `ai/<vazifa>` branchida draft pull request oching. Bir PR = bitta vazifa.
+3. `gradle build` o'tsin. Ishga tushirishga tegsangiz, `gradle :core:smoke` bilan haqiqiy o'yinda tekshiring.
+4. `AI-HANDOFF.md` boshiga yozing: nima qilindi, nima tekshirilmadi.
+5. `main` ga o'zingiz merge qilmang va force push qilmang. Egasi tasdiqlaydi.
