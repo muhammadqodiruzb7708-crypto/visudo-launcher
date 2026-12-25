@@ -1,0 +1,431 @@
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/ExitActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/ExitActivity.java
+index ae39f1d..59a471a 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/ExitActivity.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/ExitActivity.java
+@@ -1,48 +1,24 @@
+ package net.kdt.pojavlaunch;
+ 
+-import static net.kdt.pojavlaunch.Tools.shareLog;
+-
+-import android.annotation.SuppressLint;
+ import android.content.Context;
+-import android.content.Intent;
+-import android.os.Bundle;
++import android.util.Log;
+ 
+ import androidx.annotation.Keep;
+-import androidx.annotation.Nullable;
+-import androidx.appcompat.app.AlertDialog;
+-import androidx.appcompat.app.AppCompatActivity;
+-
+-@Keep
+-public class ExitActivity extends AppCompatActivity {
+-
+-    @SuppressLint("StringFormatInvalid") //invalid on some translations but valid on most, cant fix that atm
+-    @Override
+-    public void onCreate(@Nullable Bundle savedInstanceState) {
+-        super.onCreate(savedInstanceState);
+-        int code = -1;
+-        boolean isSignal = false;
+-        Bundle extras = getIntent().getExtras();
+-        if(extras != null) {
+-            code = extras.getInt("code",-1);
+-            isSignal = extras.getBoolean("isSignal", false);
+-        }
+ 
+-        int message = isSignal ? R.string.mcn_signal_title : R.string.mcn_exit_title;
+-
+-        new AlertDialog.Builder(this)
+-                .setMessage(getString(message,code))
+-                .setPositiveButton(R.string.main_share_logs, (dialog, which) -> shareLog(this))
+-                .setOnDismissListener(dialog -> ExitActivity.this.finish())
+-                .show();
+-    }
++import java.io.File;
++import java.io.IOException;
+ 
++/**
++ * Visudo: the native code calls this when the game ends with an error. Our menu shows the message itself when the
++ * player is back in it, so only the code is written down.
++ */
++@Keep
++public class ExitActivity {
+     public static void showExitMessage(Context ctx, int code, boolean isSignal) {
+-        Intent i = new Intent(ctx,ExitActivity.class);
+-        i.putExtra("code",code);
+-        i.putExtra("isSignal", isSignal);
+-        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
+-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+-        ctx.startActivity(i);
++        try {
++            Tools.write(new File(Tools.DIR_GAME_NEW, "exit").getAbsolutePath(), (isSignal ? "signal " : "code ") + code);
++        } catch (IOException e) {
++            Log.e("ExitActivity", "Could not save the exit code", e);
++        }
+     }
+-
+ }
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/FatalErrorActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/FatalErrorActivity.java
+index 925f663..9896f03 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/FatalErrorActivity.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/FatalErrorActivity.java
+@@ -32,7 +32,7 @@ public class FatalErrorActivity extends AppCompatActivity {
+ 			.setTitle(R.string.error_fatal)
+ 			.setMessage(errHeader + "\n\n" + stackTrace)
+ 			.setPositiveButton(android.R.string.ok, (p1, p2) -> finish())
+-			.setNegativeButton(R.string.global_restart, (p1, p2) -> startActivity(new Intent(FatalErrorActivity.this, LauncherActivity.class)))
++			.setNegativeButton(R.string.global_restart, (p1, p2) -> startActivity(getPackageManager().getLaunchIntentForPackage(getPackageName())))
+ 			.setNeutralButton(android.R.string.copy, (p1, p2) -> {
+ 				ClipboardManager mgr = (ClipboardManager) FatalErrorActivity.this.getSystemService(CLIPBOARD_SERVICE);
+ 				mgr.setPrimaryClip(ClipData.newPlainText("error", stackTrace));
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
+index 6a49727..3bf258a 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PojavApplication.java
+@@ -39,7 +39,7 @@ public class PojavApplication extends Application {
+ 				// Write to file, since some devices may not able to show error
+ 				FileUtils.ensureParentDirectory(crashFile);
+ 				PrintStream crashStream = new PrintStream(crashFile);
+-				crashStream.append("Amethyst crash report\n");
++				crashStream.append("Visudo Launcher crash report\n");
+ 				crashStream.append(" - Time: ").append(DateFormat.getDateTimeInstance().format(new Date())).append("\n");
+ 				crashStream.append(" - Device: ").append(Build.PRODUCT).append(" ").append(Build.MODEL).append("\n");
+ 				crashStream.append(" - Android version: ").append(Build.VERSION.RELEASE).append("\n");
+@@ -75,7 +75,6 @@ public class PojavApplication extends Application {
+ 												originalJNIDirectory.lastIndexOf("/"))
+ 												.concat("/x86");
+ 			}
+-			AsyncAssetManager.unpackRuntime(getAssets());
+ 		} catch (Throwable throwable) {
+ 			Intent ferrorIntent = new Intent(this, FatalErrorActivity.class);
+ 			ferrorIntent.putExtra("throwable", throwable);
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/Tools.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/Tools.java
+index dbec8e0..9e1336d 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/Tools.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/Tools.java
+@@ -114,7 +114,7 @@ import java.util.Map;
+ public final class Tools {
+     public  static final float BYTE_TO_MB = 1024 * 1024;
+     public static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+-    public static String APP_NAME = "Amethyst";
++    public static String APP_NAME = "Visudo Launcher";
+ 
+     public static final Gson GLOBAL_GSON = new GsonBuilder().setPrettyPrinting().create();
+ 
+@@ -129,7 +129,7 @@ public final class Tools {
+ 
+     // New since 3.3.1
+     public static String DIR_ACCOUNT_NEW;
+-    public static String DIR_GAME_HOME = Environment.getExternalStorageDirectory().getAbsolutePath() + "/games/Amethyst";
++    public static String DIR_GAME_HOME;
+     public static String DIR_GAME_NEW;
+     public static String GAME_PROFILES_FILE;
+ 
+@@ -152,37 +152,12 @@ public final class Tools {
+     public static String lwjglNativesDir = null;
+ 
+ 
+-    private static File getPojavStorageRoot(Context ctx) {
+-        if(SDK_INT >= 29) {
+-            return ctx.getExternalFilesDir(null);
+-        }else{
+-            return new File(Environment.getExternalStorageDirectory(),"games/Amethyst");
+-        }
+-    }
+-
+-    /**
+-     * Checks if the Pojav's storage root is accessible and read-writable
+-     * @param context context to get the storage root if it's not set yet
+-     * @return true if storage is fine, false if storage is not accessible
+-     */
++    /** Visudo: everything lives in the app's private folder, which is always there. */
+     public static boolean checkStorageRoot(Context context) {
+-        File externalFilesDir = DIR_GAME_HOME  == null ? Tools.getPojavStorageRoot(context) : new File(DIR_GAME_HOME);
+-        //externalFilesDir == null when the storage is not mounted if it was obtained with the context call
+-        return externalFilesDir != null && Environment.getExternalStorageState(externalFilesDir).equals(Environment.MEDIA_MOUNTED);
++        return true;
+     }
+ 
+-    /**
+-     * Checks if the Pojav's storage root is accessible and read-writable. If it's not, starts
+-     * the MissingStorageActivity and finishes the supplied activity.
+-     * @param context the Activity that checks for storage availability
+-     * @return whether the storage is available or not.
+-     */
+     public static boolean checkStorageInteractive(Activity context) {
+-        if(!Tools.checkStorageRoot(context)) {
+-            context.startActivity(new Intent(context, MissingStorageActivity.class));
+-            context.finish();
+-            return false;
+-        }
+         return true;
+     }
+ 
+@@ -208,17 +183,17 @@ public final class Tools {
+      */
+     public static void initStorageConstants(Context ctx){
+         initEarlyConstants(ctx);
+-        DIR_GAME_HOME = getPojavStorageRoot(ctx).getAbsolutePath();
+-        DIR_GAME_NEW = DIR_GAME_HOME + "/.minecraft";
+-        DIR_HOME_VERSION = DIR_GAME_NEW + "/versions";
+-        DIR_HOME_LIBRARY = DIR_GAME_NEW + "/libraries";
++        // Visudo: our launcher keeps the libraries and assets, and writes the version file into run/<id>/.
++        DIR_GAME_HOME = new File(ctx.getFilesDir(), "engine").getAbsolutePath();
++        DIR_GAME_NEW = DIR_GAME_HOME + "/run";
++        DIR_HOME_VERSION = DIR_GAME_NEW;
++        DIR_HOME_LIBRARY = ctx.getFilesDir().getAbsolutePath() + "/launcher/libraries";
+         DIR_HOME_CRASH = DIR_GAME_NEW + "/crash-reports";
+-        ASSETS_PATH = DIR_GAME_NEW + "/assets";
++        ASSETS_PATH = ctx.getFilesDir().getAbsolutePath() + "/launcher/assets";
+         OBSOLETE_RESOURCES_PATH = DIR_GAME_NEW + "/resources";
+         CTRLMAP_PATH = DIR_GAME_HOME + "/controlmap";
+-        CTRLDEF_FILE = DIR_GAME_HOME + "/controlmap/default.json";
+-        GAME_PROFILES_FILE = Tools.DIR_GAME_NEW + "/launcher_profiles.json";
+-        switchDemo(isDemoProfile(ctx));
++        CTRLDEF_FILE = CTRLMAP_PATH + "/default.json";
++        GAME_PROFILES_FILE = DIR_GAME_NEW + "/launcher_profiles.json";
+     }
+ 
+     @SuppressLint("PrivateApi")
+@@ -452,7 +427,7 @@ public final class Tools {
+ 
+         // Pre-process specific files
+         disableSplash(gamedir);
+-        String[] launchArgs = getMinecraftClientArgs(minecraftAccount, versionInfo, gamedir);
++        String[] launchArgs = GameStart.current.arguments; // Visudo: made by our launcher
+ 
+         // Select the appropriate openGL version
+         OldVersionsUtils.selectOpenGlVersion(versionInfo);
+@@ -652,6 +627,7 @@ public final class Tools {
+ 
+     public static File getGameDirPath(@NonNull MinecraftProfile minecraftProfile){
+         if(minecraftProfile.gameDir != null){
++            if(minecraftProfile.gameDir.startsWith("/")) return new File(minecraftProfile.gameDir); // Visudo
+             if(minecraftProfile.gameDir.startsWith(Tools.LAUNCHERPROFILES_RTPREFIX))
+                 return new File(minecraftProfile.gameDir.replace(Tools.LAUNCHERPROFILES_RTPREFIX,Tools.DIR_GAME_HOME+"/"));
+             else
+@@ -892,7 +868,7 @@ public final class Tools {
+     }
+ 
+     public static String getClientClasspath(String version) {
+-        return DIR_HOME_VERSION + "/" + version + "/" + version + ".jar";
++        return GameStart.current.jar; // Visudo
+     }
+     public static String generateLaunchClasspath(JMinecraftVersionList.Version info, String actualname) {
+         StringBuilder launchClasspath = new StringBuilder(); //versnDir + "/" + version + "/" + version + ".jar:";
+@@ -1503,58 +1479,6 @@ public final class Tools {
+         return fileName;
+     }
+ 
+-    /** Swap the main fragment with another */
+-    public static void swapFragment(FragmentActivity fragmentActivity , Class<? extends Fragment> fragmentClass,
+-                                    @Nullable String fragmentTag, @Nullable Bundle bundle) {
+-        // When people tab out, it might happen
+-        //TODO handle custom animations
+-        fragmentActivity.getSupportFragmentManager().beginTransaction()
+-                .setReorderingAllowed(true)
+-                .addToBackStack(fragmentClass.getName())
+-                .replace(R.id.container_fragment, fragmentClass, bundle, fragmentTag).commit();
+-    }
+-
+-    public static void backToMainMenu(FragmentActivity fragmentActivity) {
+-        fragmentActivity.getSupportFragmentManager()
+-                .popBackStack("ROOT", 0);
+-    }
+-
+-    /** Remove the current fragment */
+-    public static void removeCurrentFragment(FragmentActivity fragmentActivity){
+-        fragmentActivity.getSupportFragmentManager().popBackStack();
+-    }
+-
+-    public static void installMod(Activity activity, boolean customJavaArgs) {
+-        if (MultiRTUtils.getExactJreName(8) == null) {
+-            Toast.makeText(activity, R.string.multirt_nojava8rt, Toast.LENGTH_LONG).show();
+-            return;
+-        }
+-
+-        if(!customJavaArgs){ // Launch the intent to get the jar file
+-            if(!(activity instanceof LauncherActivity))
+-                throw new IllegalStateException("Cannot start Mod Installer without LauncherActivity");
+-            LauncherActivity launcherActivity = (LauncherActivity)activity;
+-            launcherActivity.modInstallerLauncher.launch(null);
+-            return;
+-        }
+-
+-        // install mods with custom arguments
+-        final EditText editText = new EditText(activity);
+-        editText.setSingleLine();
+-        editText.setHint("-jar/-cp /path/to/file.jar ...");
+-
+-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
+-                .setTitle(R.string.alerttitle_installmod)
+-                .setNegativeButton(android.R.string.cancel, null)
+-                .setView(editText)
+-                .setPositiveButton(android.R.string.ok, (di, i) -> {
+-                    Intent intent = new Intent(activity, JavaGUILauncherActivity.class);
+-                    intent.putExtra("javaArgs", editText.getText().toString());
+-                    activity.startActivity(intent);
+-                });
+-        builder.show();
+-    }
+-
+     /** Display and return a progress dialog, instructing to wait */
+     public static ProgressDialog getWaitingDialog(Context ctx, int message){
+         final ProgressDialog barrier = new ProgressDialog(ctx);
+@@ -1566,16 +1490,6 @@ public final class Tools {
+         return barrier;
+     }
+ 
+-    /** Launch the mod installer activity. The Uri must be from our own content provider or
+-     * from ACTION_OPEN_DOCUMENT
+-     */
+-    public static void launchModInstaller(Activity activity, @NonNull Uri uri){
+-        Intent intent = new Intent(activity, JavaGUILauncherActivity.class);
+-        intent.putExtra("modUri", uri);
+-        activity.startActivity(intent);
+-    }
+-
+-
+     public static void installRuntimeFromUri(Context context, Uri uri){
+         sExecutorService.execute(() -> {
+             try {
+@@ -1675,21 +1589,7 @@ public final class Tools {
+      * @param share whether to open a "Share" or an "Open" dialog.
+      */
+     public static void openPath(Context context, File file, boolean share) {
+-        Uri contentUri = DocumentsContract.buildDocumentUri(context.getString(R.string.storageProviderAuthorities), file.getAbsolutePath());
+-        String mimeType = getMimeType(file);
+-        Intent intent = new Intent();
+-        if(share) {
+-            intent.setAction(Intent.ACTION_SEND);
+-            intent.setType(getMimeType(file));
+-            intent.putExtra(Intent.EXTRA_STREAM, contentUri);
+-        }else {
+-            intent.setAction(Intent.ACTION_VIEW);
+-            intent.setDataAndType(contentUri, mimeType);
+-        }
+-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+-        Intent chooserIntent = Intent.createChooser(intent, file.getName());
+-        context.startActivity(chooserIntent);
++        LogShare.send(context, file); // Visudo: our files are private, they can only be handed over
+     }
+ 
+     /** Mesure the textview height, given its current parameters */
+@@ -1797,18 +1697,6 @@ public final class Tools {
+                 }).show();
+     }
+ 
+-    public static void switchDemo(boolean isDemo){
+-        if(isDemo) {
+-            DIR_GAME_NEW = DIR_DATA + "/demo/.minecraft";
+-        } else {
+-            DIR_GAME_NEW = DIR_GAME_HOME + "/.minecraft";
+-        }
+-        DIR_HOME_VERSION = DIR_GAME_NEW + "/versions";
+-        DIR_HOME_LIBRARY = DIR_GAME_NEW + "/libraries";
+-        ASSETS_PATH = DIR_GAME_NEW + "/assets";
+-        OBSOLETE_RESOURCES_PATH = DIR_GAME_NEW + "/resources";
+-    }
+-
+     private static NetworkInfo getActiveNetworkInfo(Context ctx) {
+         ConnectivityManager connMgr = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+         NetworkInfo networkInfo = connMgr.getActiveNetworkInfo();
+@@ -1821,47 +1709,6 @@ public final class Tools {
+         return (info.isConnected());
+     }
+ 
+-    public static boolean isDemoProfile(Context ctx){
+-        MinecraftAccount currentProfile = PojavProfile.getCurrentProfileContent(ctx, null);
+-        return currentProfile != null && currentProfile.isDemo();
+-    }
+-
+-    public static boolean isLocalProfile(Context ctx){
+-        MinecraftAccount currentProfile = PojavProfile.getCurrentProfileContent(ctx, null);
+-        return currentProfile == null || currentProfile.isLocal();
+-    }
+-    public static boolean hasOnlineProfile(){
+-        for (MinecraftAccount accountToCheck : getAllProfiles()) {
+-            if (!accountToCheck.isLocal() && !accountToCheck.isDemo()) {
+-                return true;
+-            }
+-        }
+-        return false;
+-    }
+-
+-    public static void hasNoOnlineProfileDialog(Activity activity, @Nullable Runnable run, @Nullable String customTitle, @Nullable String customMessage){
+-        if (hasOnlineProfile() && !Tools.isDemoProfile(activity)){
+-            if (run != null) { // Demo profile handling should be using customTitle and customMessage
+-                run.run();
+-            }
+-        } else { // If there is no online profile, show a dialog
+-            customTitle = customTitle == null ? activity.getString(R.string.no_minecraft_account_found) : customTitle;
+-            customMessage = customMessage == null ? activity.getString(R.string.feature_requires_java_account) : customMessage;
+-            dialogOnUiThread(activity, customTitle, customMessage);
+-        }
+-    }
+-
+-    // Some boilerplate to reduce boilerplate elsewhere
+-    public static void hasNoOnlineProfileDialog(Activity activity){
+-        hasNoOnlineProfileDialog(activity, null, null, null);
+-    }
+-    public static void hasNoOnlineProfileDialog(Activity activity, Runnable run){
+-        hasNoOnlineProfileDialog(activity, run, null, null);
+-    }
+-    public static void hasNoOnlineProfileDialog(Activity activity, String customTitle, String customMessage){
+-        hasNoOnlineProfileDialog(activity, null, customTitle, customMessage);
+-    }
+-
+     public static String getSelectedVanillaMcVer(){
+         String selectedProfile = LauncherPreferences.DEFAULT_PREF.getString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, "");
+         MinecraftProfile selected = LauncherProfiles.mainProfileJson.profiles.get(selectedProfile);
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/AsyncAssetManager.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/AsyncAssetManager.java
+index d251ab4..54b929d 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/AsyncAssetManager.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/AsyncAssetManager.java
+@@ -89,6 +89,19 @@ public class AsyncAssetManager {
+         });
+     }
+ 
++    /** Visudo: the same work as below, finished when this returns. */
++    public static void unpackNow(Context ctx) throws IOException {
++        unpackComponent(ctx, "caciocavallo", false);
++        unpackComponent(ctx, "caciocavallo17", false);
++        unpackLwjglNatives(ctx);
++        unpackComponent(ctx, "lwjgl3/3.3.3", false);
++        unpackComponent(ctx, "lwjgl3/3.4.1", false);
++        unpackComponent(ctx, "security", true);
++        unpackComponent(ctx, "methods_injector_agent", true);
++        Tools.copyAssetFile(ctx, "default.json", Tools.CTRLMAP_PATH, false);
++        Tools.copyAssetFile(ctx, "resolv.conf", Tools.DIR_DATA, false);
++    }
++
+     public static void unpackComponents(Context ctx){
+         ProgressLayout.setProgress(ProgressLayout.EXTRACT_COMPONENTS, 0);
+         sExecutorService.execute(() -> {
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
+index 3e6e3db..4ad2fe8 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
+@@ -356,7 +356,7 @@ public class JREUtils {
+ 
+         userArgs.addAll(JVMArgs);
+         activity.runOnUiThread(() -> Toast.makeText(activity, activity.getString(R.string.autoram_info_msg,LauncherPreferences.PREF_RAM_ALLOCATION), Toast.LENGTH_SHORT).show());
+-        System.out.println(JVMArgs);
++        // Visudo: the arguments hold the player's token, so they are not printed.
+ 
+         initJavaRuntime(runtimeHome);
+         JREUtils.setupExitMethod(activity.getApplication());
+@@ -367,11 +367,7 @@ public class JREUtils {
+         final int exitCode = VMLauncher.launchJVM(userArgs.toArray(new String[0]));
+         Logger.appendToLog("Java Exit code: " + exitCode);
+         if (exitCode != 0) {
+-            LifecycleAwareAlertDialog.DialogCreator dialogCreator = (dialog, builder)->
+-                    builder.setMessage(activity.getString(R.string.mcn_exit_title, exitCode))
+-                    .setPositiveButton(R.string.main_share_logs, (dialogInterface, which)-> shareLog(activity));
+-
+-            LifecycleAwareAlertDialog.haltOnDialog(activity.getLifecycle(), activity, dialogCreator);
++            ExitActivity.showExitMessage(activity, exitCode, false); // Visudo
+         }
+         Tools.fullyExit();
+     }

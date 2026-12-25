@@ -1,0 +1,259 @@
+// The part that runs Minecraft: Java Edition on Android. It is Amethyst-Android (LGPL-3.0, see README.md here), taken
+// from its own repository at a fixed commit, plus the small changes in patches/. Its native libraries come out of the
+// release it published from that same commit, so no Android NDK is needed.
+plugins {
+    id 'com.android.library'
+}
+
+def amethystTag = '1.1.7'
+def amethystCommit = '56194e3d317a407c452dfc243722877bf552cf83'
+def amethystApk = "https://github.com/AngelAuraMC/Amethyst-Android/releases/download/$amethystTag/Amethyst.apk"
+def amethystApkSha256 = '6b5579e93f50a62f4d96279683bb447325e5a4de9015deae787eee56c248211f'
+
+/** Phones use the first two; x86_64 is for emulators: -PengineAbis=x86_64 */
+def abis = (findProperty('engineAbis') ?: 'arm64-v8a,armeabi-v7a').toString().split(',') as List
+
+def fetch = tasks.register('fetchUpstream', FetchUpstream) {
+    description = 'Gets the source and the release of Amethyst-Android'
+    tag = amethystTag
+    commit = amethystCommit
+    apkUrl = amethystApk
+    apkSha256 = amethystApkSha256
+    output = layout.buildDirectory.dir('upstream')
+}
+def prepare = tasks.register('prepareEngine', PrepareEngine) {
+    description = 'Applies our changes and picks what the app needs'
+    upstream = fetch.flatMap { it.output }
+    patches.from(fileTree('patches') { include '*.patch' })
+    processors = abis
+    javaDir = layout.buildDirectory.dir('prepared/java')
+    resDir = layout.buildDirectory.dir('prepared/res')
+    assetsDir = layout.buildDirectory.dir('prepared/assets')
+    jniDir = layout.buildDirectory.dir('prepared/jniLibs')
+    libsDir = layout.buildDirectory.dir('prepared/libs')
+}
+
+android {
+    namespace = 'net.kdt.pojavlaunch'
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 26
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+        coreLibraryDesugaringEnabled = true
+    }
+
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+    }
+
+    defaultConfig {
+        buildConfigField 'String', 'VERSION_NAME', "\"$amethystTag\""
+        resValue 'string', 'curseforge_api_key', 'DUMMY'
+        resValue 'string', 'application_package', 'dev.visudo.launcher'
+        resValue 'string', 'storageProviderAuthorities', 'dev.visudo.launcher.files'
+        resValue 'string', 'shareProviderAuthority', 'dev.visudo.launcher.controls'
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'javax.annotation:javax.annotation-api:1.3.2'
+    implementation 'commons-codec:commons-codec:1.15'
+    implementation 'androidx.preference:preference:1.2.0'
+    implementation 'androidx.drawerlayout:drawerlayout:1.2.0'
+    implementation 'androidx.viewpager2:viewpager2:1.1.0-beta01'
+    implementation 'androidx.annotation:annotation:1.5.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'com.github.duanhong169:checkerboarddrawable:1.0.2'
+    implementation 'com.github.PojavLauncherTeam:portrait-sdp:ed33e89cbc'
+    implementation 'com.github.PojavLauncherTeam:portrait-ssp:6c02fd739b'
+    implementation 'com.github.Mathias-Boulay:ExtendedView:1.0.0'
+    implementation 'com.github.Mathias-Boulay:android_gamepad_remapper:2.0.3'
+    implementation 'com.github.Mathias-Boulay:virtual-joystick-android:1.14'
+    implementation 'org.tukaani:xz:1.8'
+    implementation 'net.sourceforge.htmlcleaner:htmlcleaner:2.6.1'
+    implementation 'top.fifthlight.touchcontroller:proxy-client-android:0.0.4'
+    implementation 'com.bytedance:bytehook:1.0.9'
+    implementation "com.google.code.gson:gson:$gsonVersion"
+    implementation files(prepare.flatMap { it.libsDir.file('ExagearApacheCommons.jar') }, prepare.flatMap { it.libsDir.file('exp4j-0.4.9-SNAPSHOT.jar') })
+}
+
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.java.addGeneratedSourceDirectory(prepare) { it.javaDir }
+        variant.sources.res.addGeneratedSourceDirectory(prepare) { it.resDir }
+        variant.sources.assets.addGeneratedSourceDirectory(prepare) { it.assetsDir }
+        variant.sources.jniLibs.addGeneratedSourceDirectory(prepare) { it.jniDir }
+    }
+}
+
+abstract class FetchUpstream extends DefaultTask {
+    @Input
+    abstract Property<String> getTag()
+
+    @Input
+    abstract Property<String> getCommit()
+
+    @Input
+    abstract Property<String> getApkUrl()
+
+    @Input
+    abstract Property<String> getApkSha256()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    @TaskAction
+    void fetch() {
+        def dir = output.get().asFile
+        dir.deleteDir()
+        dir.mkdirs()
+        def clone = new ProcessBuilder('git', '-c', 'advice.detachedHead=false', 'clone', '--quiet', '--depth', '1', '--branch', tag.get(),
+                'https://github.com/AngelAuraMC/Amethyst-Android.git', 'source').directory(dir).inheritIO().start()
+        if (clone.waitFor() != 0) {
+            throw new GradleException('git clone failed')
+        }
+        def head = new ProcessBuilder('git', 'rev-parse', 'HEAD').directory(new File(dir, 'source')).start().inputStream.text.trim()
+        if (head != commit.get()) {
+            throw new GradleException("Amethyst-Android ${tag.get()} is now $head, expected ${commit.get()}")
+        }
+        def apk = new File(dir, 'release.apk')
+        new URI(apkUrl.get()).toURL().withInputStream { i -> apk.withOutputStream { it << i } }
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        apk.eachByte(1 << 16) { bytes, n -> digest.update(bytes, 0, n) }
+        def sha = digest.digest().encodeHex().toString()
+        if (sha != apkSha256.get()) {
+            apk.delete()
+            throw new GradleException("The release file of Amethyst-Android has changed: $sha")
+        }
+    }
+}
+
+abstract class PrepareEngine extends DefaultTask {
+    /** CriticalNativeTest looks unused too, but the native code asks for it by name: without it no key or tap arrives. */
+    private static final List<String> NOT_USED = ['LauncherActivity', 'JavaGUILauncherActivity', 'ImportControlActivity',
+            'TestStorageActivity', 'MissingStorageActivity', 'lifecycle/ContextAwareDoneListener',
+            'tasks/AsyncMinecraftDownloader', 'tasks/MinecraftDownloader', 'tasks/AsyncVersionList', 'utils/CropperUtils']
+
+    @InputDirectory
+    abstract DirectoryProperty getUpstream()
+
+    @InputFiles
+    abstract ConfigurableFileCollection getPatches()
+
+    @Input
+    abstract ListProperty<String> getProcessors()
+
+    @OutputDirectory
+    abstract DirectoryProperty getJavaDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getResDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getAssetsDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getJniDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getLibsDir()
+
+    @Inject
+    abstract FileSystemOperations getFs()
+
+    @Inject
+    abstract ArchiveOperations getArchives()
+
+    @TaskAction
+    void prepare() {
+        def app = new File(upstream.get().asFile, 'source/app_pojavlauncher')
+        def abis = processors.get()
+        def java = javaDir.get().asFile
+        fs.sync {
+            // The game screen only. The screens of the other launcher, its sign-in and its downloads stay out: ours do that.
+            it.from(new File(app, 'src/main/java')) {
+                it.exclude 'dalvik/**', 'com/kdt/mcgui/mc*Spinner.java', '**/mcAccountSpinner.java',
+                        '**/pojavlaunch/authenticator/**', '**/pojavlaunch/contracts/**', '**/pojavlaunch/fragments/**',
+                        '**/pojavlaunch/imgcropper/**', '**/pojavlaunch/mirrors/**', '**/pojavlaunch/modloaders/**',
+                        '**/pojavlaunch/profiles/**', '**/pojavlaunch/scoped/**', '**/pojavlaunch/prefs/screens/**'
+                NOT_USED.each { name -> it.exclude "**/pojavlaunch/${name}.java".toString() }
+            }
+            it.into java
+        }
+        patches.files.sort().each { patch ->
+            // The names inside the patch start at the root of the other repository: a/app_pojavlauncher/src/main/java/...
+            def p = new ProcessBuilder('git', 'apply', '--whitespace=nowarn', '-p5', patch.absolutePath).directory(java)
+            // This folder is ignored by our own repository, and git would silently skip it.
+            p.environment().put('GIT_CEILING_DIRECTORIES', java.parentFile.absolutePath)
+            if (p.inheritIO().start().waitFor() != 0) {
+                throw new GradleException("$patch.name does not apply")
+            }
+        }
+        fs.sync {
+            // The app has its own texts for what players see; the engine's other languages would only add size.
+            it.from(new File(app, 'src/main/res')) { it.exclude 'values-*/strings.xml', 'mipmap-*/**' }
+            it.into resDir
+        }
+        fs.sync {
+            it.from(new File(app, 'libs')) { it.include 'ExagearApacheCommons.jar', 'exp4j-*.jar' }
+            it.into libsDir
+        }
+        def apk = archives.zipTree(new File(upstream.get().asFile, 'release.apk'))
+        pick(apk, 'assets/', assetsDir.get().asFile, ['components/caciocavallo/**', 'components/caciocavallo17/**', 'components/lwjgl3/**',
+                'components/methods_injector_agent/**', 'components/security/**', 'default.json', 'resolv.conf', 'options.txt', 'licenses/**']
+                + abis.collect { "components/*-natives/$it/**".toString() })
+        controls(new File(assetsDir.get().asFile, 'default.json'))
+        pick(apk, 'lib/', jniDir.get().asFile, abis.collect { "$it/**".toString() })
+    }
+
+    /** The buttons over the game: the same places, but glass and in Uzbek. */
+    private static void controls(File file) {
+        def words = ['Jump': 'Sakrash', 'Off\nHand': 'Chap\nqo\'l', 'Offhand': 'Chap qo\'l', 'Menu': 'Menyu', 'Crouch': 'Egilish',
+                     'Right\nClick': 'Qo\'yish', 'Left\nClick': 'Urish', 'Middle\nClick': 'Tanlash', 'Inv.': 'Sumka', 'Sprint': 'Yugurish',
+                     'Hide\nGUI': 'Yashirish', 'Pause': 'Pauza', 'Inventory': 'Inventar', 'Exit\nMenu': 'Chiqish', 'CTRL': 'Ctrl',
+                     'Third\nPerson': 'Ko\'rinish', 'Debug\nMenu': 'F3', 'Mouse\nToggle': 'Sichqon', 'Chat': 'Chat', 'Keyboard': 'Klaviatura',
+                     'HUD\nToggle': 'HUD', 'Drop\nItem': 'Tashlash', 'Player\nList': 'O\'yinchilar', 'More': 'Ko\'proq',
+                     'Welcome to the Editor.\nTap a button to see what you can do!\nTap the gear at the top to see more options.':
+                             'Tugmani bosib, uni o\'zgartiring.\nYuqoridagi belgi boshqa amallarni ochadi.']
+        def layout = new groovy.json.JsonSlurper().parse(file)
+        def glass = { button ->
+            button.name = words.getOrDefault(button.name, button.name)
+            button.bgColor = 0x2EFFFFFF
+            button.strokeColor = (int) 0x8CFFFFFFL
+            button.strokeWidth = 1
+        }
+        layout.mControlDataList.each(glass)
+        // In the game's menus a tap is the click itself; these would only cover the menu's own buttons.
+        layout.mControlDataList.findAll { it.name in ['Urish', 'Tanlash', 'Ctrl'] }.each { it.displayInMenu = false }
+        layout.mDrawerDataList.each { drawer ->
+            glass(drawer.properties)
+            drawer.buttonProperties.each(glass)
+        }
+        file.setText(groovy.json.JsonOutput.toJson(layout), 'UTF-8')
+    }
+
+    private void pick(FileTree apk, String prefix, File to, List<String> patterns) {
+        fs.sync {
+            it.from(apk) {
+                patterns.each { pattern -> it.include prefix + pattern }
+                it.eachFile { f -> f.path = f.path.substring(prefix.length()) }
+            }
+            it.includeEmptyDirs = false
+            it.into to
+        }
+    }
+}
