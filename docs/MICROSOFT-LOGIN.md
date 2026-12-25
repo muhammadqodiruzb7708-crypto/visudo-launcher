@@ -10,6 +10,12 @@ Buni faqat loyiha egasi qila oladi. Mojang arizani qo'lda ko'rib chiqadi, shunin
 - Karta bo'lmasa: tashkilotingizning (masalan, universitetning) Microsoft 365 akkaunti orqali ham ro'yxatdan o'tkazish mumkin, agar administrator bunga ruxsat bergan bo'lsa.
 - O'yinchilar uchun kirish bepul, lekin ularda sotib olingan Minecraft: Java Edition bo'lishi kerak.
 
+## Arizaning shartlari
+
+- O'yin faqat akkaunt va litsenziya tekshirilgandan keyin ochilishi kerak. Oddiy yig'mada shunday, `-Pdemo=true` yig'masini tarqatmang.
+- Nomda Mojang, Minecraft, Microsoft, Live, Xbox, Discord, Hypixel so'zlari bo'lmaydi.
+- Tekshiruvchi loyihani ko'ra olishi kerak: repozitoriyni ochiq qiling yoki sayt havolasini bering.
+
 ## Tartibi
 
 1. <https://portal.azure.com> ga kiring, **Microsoft Entra ID**, **App registrations**, **New registration**. "The ability to create applications outside of a directory has been deprecated" degan yozuv chiqsa, avval bepul Azure akkaunt oching.

@@ -8,7 +8,7 @@
 
 ## Qoidalar
 
-- Litsenziyani chetlab o'tadigan rejim qo'shilmaydi. Akkauntsiz faqat rasmiy demo ochiladi.
+- Litsenziyani chetlab o'tadigan rejim qo'shilmaydi. Akkaunt tekshirilmaguncha o'yin ochilmaydi. Rasmiy demo faqat `-Pdemo=true` sinov yig'masida, u tarqatilmaydi.
 - Mojang rasmlari, logotipi, shriftlari va boshqa modlarning kodi olinmaydi.
 - Token va kalitlar repozitoriyga, jurnalga yoki xato matniga tushmaydi.
 - `core` Android'da ham ishlashi kerak: `java.net.http`, AWT va Swing ishlatilmaydi.
@@ -19,6 +19,6 @@
 
 1. `AGENTS.md`, `TASKS.md`, `AI-HANDOFF.md` ni o'qing, ochiq pull requestlarni ko'ring.
 2. `ai/<vazifa>` branchida draft pull request oching. Bir PR = bitta vazifa.
-3. `gradle build` o'tsin. Ishga tushirishga tegsangiz, `gradle :core:smoke` bilan haqiqiy o'yinda tekshiring.
+3. `gradle build` o'tsin. Ishga tushirishga tegsangiz, `gradle :core:smoke -Pdemo=true` bilan haqiqiy o'yinda tekshiring.
 4. `AI-HANDOFF.md` boshiga yozing: nima qilindi, nima tekshirilmadi.
 5. `main` ga o'zingiz merge qilmang va force push qilmang. Egasi tasdiqlaydi.

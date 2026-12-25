@@ -114,15 +114,19 @@ public final class LauncherApp extends ApplicationAdapter {
 
     /** Builds the current screen again, keeping an open dialog. */
     void rebuild() {
+        // A message on the screen outlives the rebuild.
+        Label message = toast != null && toast.getStage() != null ? toast : null;
         clearStage();
         overlay = null;
-        toast = null;
         root = new Table();
         root.setFillParent(true);
         stage.addActor(root);
         view.build(root);
         if (overlayContent != null) {
             showOverlay();
+        }
+        if (message != null) {
+            stage.addActor(message);
         }
     }
 
@@ -328,6 +332,7 @@ public final class LauncherApp extends ApplicationAdapter {
         if (restyle) {
             if (theme != null) {
                 clearStage();
+                toast = null;
                 theme.dispose();
             }
             scale = wanted;

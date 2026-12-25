@@ -6,6 +6,7 @@ import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
+import dev.visudo.launcher.core.Loader;
 import dev.visudo.launcher.core.Modrinth;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,7 +26,15 @@ final class ContentView extends View {
     private final List<Modrinth.Project> found = new ArrayList<>();
     private int total = -1;
     private List<Modrinth.Installed> installed = List.of();
+    private Loader loader = Loader.NONE;
+    /** Null = not asked yet. */
+    private List<Modrinth.Update> updates;
+    private boolean checking;
+    private int undo;
     private String problem;
+    private record State(List<Modrinth.Installed> installed, Loader loader, int undo) {
+    }
+
     /** Answers of an older search are thrown away. */
     private int request;
 
@@ -47,8 +56,10 @@ final class ContentView extends View {
         head.add(app.button(version == null ? "..." : version, t.chipButton, () -> Dialogs.version(app, "Qaysi versiya uchun?", null,
                 app.launcher::choices, v -> {
                     version = v;
+                    updates = null;
                     refresh();
                 }))).height(40).minWidth(100).padRight(8);
+        head.add(app.button(loader.title(), t.chipButton, this::chooseLoader)).height(40).minWidth(100).padRight(8);
         if (!app.platform.touch()) {
             head.add(app.button("Papka", t.normal, () -> app.jobs.run(() -> app.launcher.folder(version), app.platform::open, app::fail))).height(40);
         }
@@ -78,6 +89,12 @@ final class ContentView extends View {
             tabs.add().growX();
         }
         root.add(tabs).growX().padBottom(10).row();
+        if (kind == null && (undo > 0 || !installed.isEmpty())) {
+            Table line = new Table();
+            line.add().growX();
+            updateButtons(line);
+            root.add(line).growX().padBottom(10).row();
+        }
 
         Table list = new Table();
         list.top();
@@ -118,6 +135,73 @@ final class ContentView extends View {
         tabs.add(b).height(42).padRight(6);
     }
 
+    private void chooseLoader() {
+        if (version == null) {
+            return;
+        }
+        Dialogs.pick(app, "Mod yuklovchi", version + " uchun. Har bir mod aniq bir yuklovchi uchun yoziladi. Almashtirsangiz, hozirgi modlar "
+                + "o'chmaydi, faqat chetga olib qo'yiladi.", List.of(Loader.values()), Loader::title, loader, picked -> {
+                    if (picked != loader) {
+                        Dialogs.busy(app, picked.title(), p -> {
+                            app.launcher.setLoader(version, picked, p);
+                            return null;
+                        }, x -> {
+                            updates = null;
+                            refresh();
+                        });
+                    }
+                });
+    }
+
+    private void updateButtons(Table to) {
+        Theme t = app.theme();
+        if (undo > 0) {
+            to.add(app.button("Oxirgi yangilashni qaytarish", t.normal, () -> Dialogs.confirm(app, "Orqaga qaytarish",
+                    "Oxirgi yangilashda almashgan " + undo + " ta fayl eski holiga qaytadi.", "Qaytarish", () -> Dialogs.busy(app, "Qaytarilmoqda", p -> {
+                        app.launcher.undoUpdate(version);
+                        return null;
+                    }, x -> {
+                        updates = null;
+                        refresh();
+                    })))).height(42).padRight(6);
+        }
+        if (installed.isEmpty()) {
+            return;
+        }
+        if (updates == null || updates.isEmpty()) {
+            to.add(app.button(checking ? "Tekshirilmoqda..." : updates == null ? "Yangilanish bormi?" : "Hammasi yangi", t.normal, this::check)).height(42);
+        } else {
+            to.add(app.button("Yangilash (" + updates.size() + ")", t.primary, () -> {
+                List<Modrinth.Update> all = updates;
+                Dialogs.busy(app, "Yangilanmoqda", p -> {
+                    app.launcher.update(version, all, p);
+                    return null;
+                }, x -> {
+                    updates = null;
+                    refresh();
+                    app.say("Yangilandi: " + all.size() + " ta. Yoqmasa, eski holiga qaytarish mumkin.", Theme.GOOD);
+                });
+            })).height(42);
+        }
+    }
+
+    private void check() {
+        if (checking) {
+            return;
+        }
+        checking = true;
+        String asked = version;
+        app.rebuild();
+        app.jobs.run(() -> app.launcher.updates(asked), found -> {
+            checking = false;
+            updates = asked.equals(version) ? found : null;
+            app.rebuild();
+        }, message -> {
+            checking = false;
+            app.fail(message);
+        });
+    }
+
     private void foundRows(Table list) {
         Theme t = app.theme();
         Set<String> have = new HashSet<>();
@@ -154,6 +238,10 @@ final class ContentView extends View {
             Table row = new Table();
             row.setBackground(t.card);
             row.add(app.shortened(i.title(), t.name, Theme.TEXT)).growX().minWidth(0).left();
+            String newer = updates == null ? null : updates.stream().filter(u -> u.old().equals(i)).map(Modrinth.Update::number).findFirst().orElse(null);
+            if (newer != null) {
+                row.add(app.shortened("yangi: " + newer, t.small, new Color(Theme.GOLD))).minWidth(0).maxWidth(260).padLeft(10);
+            }
             row.add(app.label(kindName(i.kind()), t.small, Theme.ACCENT)).padLeft(10);
             row.add(app.button("O'chirish", t.normal, () -> Dialogs.confirm(app, "O'chirish", i.title() + " " + version + " dan olib tashlanadi.",
                     "O'chirish", () -> app.jobs.run(() -> {
@@ -161,6 +249,8 @@ final class ContentView extends View {
                         return app.launcher.installed(version);
                     }, now -> {
                         installed = now;
+                        updates = null;
+                        updates = null;
                         app.rebuild();
                     }, app::fail)))).height(40).padLeft(12);
             list.add(row).growX().padBottom(7).padRight(10).row();
@@ -181,9 +271,14 @@ final class ContentView extends View {
 
     private void refresh() {
         problem = null;
-        app.jobs.run(() -> app.launcher.installed(version), now -> {
-            installed = now;
-            app.rebuild();
+        String asked = version;
+        app.jobs.run(() -> new State(app.launcher.installed(asked), app.launcher.loader(asked), app.launcher.undoSize(asked)), now -> {
+            if (asked.equals(version)) {
+                installed = now.installed();
+                loader = now.loader();
+                undo = now.undo();
+                app.rebuild();
+            }
         }, app::fail);
         if (kind != null) {
             find(false);
@@ -235,6 +330,7 @@ final class ContentView extends View {
 
     private void after(Modrinth.Kind which, List<Modrinth.Installed> added) {
         boolean running = app.launcher.running(version);
+        updates = null;
         String names = String.join(", ", added.stream().map(Modrinth.Installed::title).toList());
         String note = !running ? "" : which == Modrinth.Kind.RESOURCE_PACK
                 ? " O'yindagi resurspaklar ro'yxatida hozir ko'rinadi." : " O'yinni qayta ochganda ishlaydi.";

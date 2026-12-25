@@ -31,7 +31,7 @@ final class HomeView extends View {
         menu.add(logo).left().padBottom(-6).row();
         menu.add(app.label("LAUNCHER", t.title, Theme.ACCENT)).left().padLeft(3).padBottom(app.platform.touch() ? 12 : 26).row();
 
-        TextButton play = app.button(account == null && app.launcher.canPlay() ? "O'ynash (demo)" : "O'ynash", t.primary, () -> {
+        TextButton play = app.button(account == null && BuildInfo.DEMO && app.launcher.canPlay() ? "O'ynash (demo)" : "O'ynash", t.primary, () -> {
             if (version != null) {
                 Dialogs.start(app, p -> app.launcher.play(version, p));
             }

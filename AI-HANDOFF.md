@@ -2,6 +2,15 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-25, 0.2.0
+
+- Forge, NeoForge, Quilt (`Loader`, `Loaders`). Forge va NeoForge o'zining rasmiy o'rnatuvchisi orqali qo'yiladi. Har bir yuklovchining modlari alohida papkada: ishlatilayotgani `mods`, qolganlari `mods-<yuklovchi>`.
+- Ba'zi Linux tizimlarida (nostandart zlib) Forge o'rnatuvchisi "invalid outputs" deydi. Bunda Mojang'ning Java 8'i bilan qayta uriniladi.
+- Modlarni yangilash fayl hash'i orqali, eski fayllar `backup` papkasida, bir marta qaytarish mumkin.
+- Oddiy yig'mada akkauntsiz o'yin ochilmaydi. Demo faqat `-Pdemo=true` bilan. Eski Forge `--demo` ni e'tiborsiz qoldiradi, shuning uchun u holat ham yopilgan.
+
+Haqiqiy o'yinda tekshirildi (demo): NeoForge 1.21.1, Forge 1.20.1, 26.4.1 va 1.12.2, Quilt 1.21.11. Yangilash va qaytarish: Sodium 0.5.11 > 0.8.15 > 0.5.11. Forge/NeoForge modlari bilan birga ishlashi va 1.7.10 tekshirilmadi.
+
 ## Claude, `ai/launcher-core`, 2026-12-25, ikkinchi qism
 
 - Windows o'rnatuvchisi (`desktop/windows.gradle`, `desktop/windows/setup.nsi`), ichida Java bor. Istalgan tizimda yig'iladi.

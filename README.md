@@ -10,14 +10,16 @@ Minecraft: Java Edition uchun bepul launcher. Java 17+, libGDX. Windows, Linux, 
 - **Barcha versiyalar**: Mojang ro'yxatidan. Kerakli Java ham o'zi yuklanadi.
 - **Yakka o'yin**: har bir dunyo yonida uning versiyasi turadi va u o'sha versiyada to'g'ridan-to'g'ri ochiladi (1.20 dan eski versiyalar o'z menyusida ochiladi). Yangiroq versiya tanlansa, dunyoning **nusxasi** ochiladi, aslisi o'zgarmaydi. Eskiroq versiya taklif qilinmaydi, chunki u dunyoni buzadi. Rasmiy launcherdagi dunyolar ham ko'rinadi.
 - **Serverlar**: launcher serverdan versiyasini so'raydi, o'sha versiyani yuklaydi va kiritadi. Versiyani qo'lda ham belgilash mumkin.
-- **Modlar, resurspaklar, shaderlar**: Modrinth'dan qidirish va o'rnatish, kerakli qo'shimcha modlari bilan. Boshqa saytdan olingan `.jar`/`.zip` fayl oynaga sudrab tashlanadi. Resurspak o'yin ochiq turganda ham qo'shiladi.
+- **Modlar, resurspaklar, shaderlar**: Modrinth'dan qidirish va o'rnatish, kerakli qo'shimcha modlari bilan. Fabric, Quilt, NeoForge va Forge; yuklovchi almashtirilsa, eski modlar o'chmaydi, chetga olib qo'yiladi. Yangilanishlar bir tugma bilan o'rnatiladi va qaytariladi. Boshqa saytdan olingan `.jar`/`.zip` fayl oynaga sudrab tashlanadi. Resurspak o'yin ochiq turganda ham qo'shiladi.
 - **Tushunarli xatolar**: o'yin yiqilsa, sababi o'zbekcha aytiladi.
 
 Har bir versiyaning o'z papkasi bor (`instances/<versiya>`), modlar va dunyolar aralashmaydi.
 
 ## Akkaunt
 
-O'ynash uchun Minecraft sotib olingan Microsoft akkaunt kerak. Kirish hozircha o'chirilgan: Microsoft ilova raqami va uning ruxsati kerak, tartibi [docs/MICROSOFT-LOGIN.md](docs/MICROSOFT-LOGIN.md) da. Ungacha o'yinning rasmiy demosi ochiladi. Litsenziyasiz to'liq o'ynash rejimi yo'q va qo'shilmaydi.
+O'ynash uchun Minecraft sotib olingan Microsoft akkaunt kerak. Kirish hozircha o'chirilgan: Microsoft ilova raqami va uning ruxsati kerak, tartibi [docs/MICROSOFT-LOGIN.md](docs/MICROSOFT-LOGIN.md) da. Akkaunt tekshirilmaguncha o'yin ochilmaydi. Litsenziyasiz o'ynash rejimi yo'q va qo'shilmaydi.
+
+Faqat ishlab chiqish uchun: `-Pdemo=true` bilan yig'ilgan sinov nusxasi o'yinning rasmiy demosini akkauntsiz ochadi. Bunday nusxa tarqatilmaydi.
 
 ## Yig'ish
 
@@ -27,7 +29,7 @@ gradle :desktop:run          # ishga tushirish
 gradle :desktop:appImage     # ichida Java bor dastur (shu tizim uchun)
 gradle :desktop:windowsSetup # VisudoLauncher-Setup.exe, istalgan tizimda yig'iladi (NSIS kerak)
 gradle :android:assembleRelease     # .apk, Android SDK kerak (ANDROID_HOME)
-gradle :core:smoke -Pgame=1.21.11   # haqiqiy o'yinni demo rejimida ochib ko'rish
+gradle :core:smoke -Pdemo=true -Pgame=1.21.11   # haqiqiy o'yinni demo rejimida ochib ko'rish
 ```
 
 Gradle 9.8+, JDK 21+. macOS'da `java -XstartOnFirstThread -jar ...`. Linux'da 1.12 va undan eski versiyalarga `xrandr` kerak.

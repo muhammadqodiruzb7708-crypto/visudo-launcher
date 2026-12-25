@@ -7,6 +7,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ProgressBar;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.utils.Align;
+import dev.visudo.launcher.core.BuildInfo;
 import dev.visudo.launcher.core.GameSession;
 import dev.visudo.launcher.core.LauncherException;
 import dev.visudo.launcher.core.Progress;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /** Windows on top of a screen. */
 final class Dialogs {
@@ -125,6 +127,10 @@ final class Dialogs {
                     + "Bu yerda serverlarni kuzatish va modlarni ko'rish mumkin.");
             return;
         }
+        if (app.launcher.accounts().current() == null && !BuildInfo.DEMO) {
+            login(app);
+            return;
+        }
         busy(app, "O'yin tayyorlanmoqda", work, app::started);
     }
 
@@ -162,6 +168,22 @@ final class Dialogs {
             p.add(app.scroll(list)).width(400).height(Math.min(300, app.height() - 250)).padBottom(14).row();
             p.add(app.button("Yopish", t.normal, app::closeOverlay)).width(140).height(42).right();
         }), app::fail);
+    }
+
+    /** Picks one of a few named things. */
+    static <T> void pick(LauncherApp app, String title, String text, List<T> choices, Function<T, String> name, T current, Consumer<T> picked) {
+        app.overlay(app::closeOverlay, p -> {
+            Theme t = app.theme();
+            p.add(app.label(title, t.title, Theme.TEXT)).left().padBottom(6).row();
+            p.add(app.wrapped(text, t.small, Theme.MUTED)).width(420).padBottom(12).row();
+            for (T c : choices) {
+                p.add(app.button(name.apply(c), c == current ? t.primary : t.line, () -> {
+                    app.closeOverlay();
+                    picked.accept(c);
+                })).width(420).height(42).padBottom(6).row();
+            }
+            p.add(app.button("Yopish", t.normal, app::closeOverlay)).width(140).height(42).padTop(6).right();
+        });
     }
 
     private static void choose(LauncherApp app, Consumer<String> picked, String version) {
@@ -208,7 +230,8 @@ final class Dialogs {
     static void login(LauncherApp app) {
         if (!app.launcher.accounts().enabled()) {
             message(app, "Kirish hali yoqilmagan", "Bu yig'mada Microsoft ilova raqami (client ID) yo'q. "
-                    + "Uni olish tartibi repozitoriydagi docs/MICROSOFT-LOGIN.md faylida. Hozircha o'yinning rasmiy demosi ishlaydi.");
+                    + "O'yin akkaunt tekshirilgandan keyin ochiladi. Raqamni olish tartibi repozitoriydagi docs/MICROSOFT-LOGIN.md faylida."
+                    + (BuildInfo.DEMO ? " Bu sinov yig'masi: o'yinning rasmiy demosi akkauntsiz ham ochiladi." : ""));
             return;
         }
         app.jobs.run(app.launcher.accounts()::begin, code -> {
