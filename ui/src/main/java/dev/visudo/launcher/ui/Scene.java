@@ -113,7 +113,11 @@ final class Scene implements Disposable {
             """;
     private static final String BLOCK_FRAGMENT = """
             #ifdef GL_ES
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
             #endif
             varying vec2 v_uv;
             varying vec2 v_light;
@@ -150,7 +154,11 @@ final class Scene implements Disposable {
             """;
     private static final String FIGURE_FRAGMENT = """
             #ifdef GL_ES
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
             #endif
             varying vec2 v_uv;
             varying vec3 v_color;
@@ -176,7 +184,11 @@ final class Scene implements Disposable {
             """;
     private static final String FLAT_FRAGMENT = """
             #ifdef GL_ES
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
             precision mediump float;
+            #endif
             #endif
             varying vec2 v_uv;
             varying vec4 v_color;

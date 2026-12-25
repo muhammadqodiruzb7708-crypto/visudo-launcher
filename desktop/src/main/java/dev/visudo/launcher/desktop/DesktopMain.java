@@ -26,6 +26,7 @@ public final class DesktopMain {
 
         Lwjgl3ApplicationConfiguration c = new Lwjgl3ApplicationConfiguration();
         c.setTitle(BuildInfo.NAME);
+        c.setWindowIcon("visudo/icon.png");
         c.setWindowedMode(1280, 760);
         c.setWindowSizeLimits(860, 540, -1, -1);
         c.useVsync(true);

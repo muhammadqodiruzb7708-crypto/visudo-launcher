@@ -1,4 +1,8 @@
-subprojects {
+plugins {
+    id 'com.android.application' version '9.5.3' apply false
+}
+
+configure(subprojects.findAll { it.name != 'android' }) {
     apply plugin: 'java-library'
 
     group = 'dev.visudo'

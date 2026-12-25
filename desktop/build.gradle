@@ -9,6 +9,26 @@ dependencies {
 
 def mac = System.getProperty('os.name').toLowerCase().contains('mac')
 
+sourceSets {
+    tools
+}
+
+// The icon is drawn by code, like every other picture here.
+def icons = tasks.register('icons', JavaExec) {
+    def out = layout.buildDirectory.dir('icons')
+    outputs.dir(out)
+    classpath = sourceSets.tools.runtimeClasspath
+    mainClass = 'dev.visudo.launcher.tools.IconMaker'
+    args = [out.get().asFile.path]
+    systemProperty 'java.awt.headless', 'true'
+}
+
+processResources {
+    from(icons) {
+        include 'visudo/icon.png'
+    }
+}
+
 application {
     mainClass = 'dev.visudo.launcher.desktop.DesktopMain'
     applicationName = 'visudo-launcher'
@@ -53,6 +73,8 @@ tasks.register('appImage', Exec) {
     }
     commandLine command
 }
+
+apply from: 'windows.gradle'
 
 def javaLauncher() {
     return "${System.getProperty('java.home')}/bin/jpackage"

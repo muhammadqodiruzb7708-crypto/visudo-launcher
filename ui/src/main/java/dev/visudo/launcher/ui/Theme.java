@@ -54,8 +54,8 @@ final class Theme implements Disposable {
     final ProgressBar.ProgressBarStyle progress;
 
     Theme(float scale) {
-        FreeTypeFontGenerator pixel = own(new FreeTypeFontGenerator(Gdx.files.internal("visudo/fonts/PixelifySans.ttf")));
-        FreeTypeFontGenerator plain = own(new FreeTypeFontGenerator(Gdx.files.internal("visudo/fonts/FiraSans.ttf")));
+        FreeTypeFontGenerator pixel = own(new FreeTypeFontGenerator(Gdx.files.classpath("visudo/fonts/PixelifySans.ttf")));
+        FreeTypeFontGenerator plain = own(new FreeTypeFontGenerator(Gdx.files.classpath("visudo/fonts/FiraSans.ttf")));
         logo = font(pixel, 62, scale, true);
         title = font(pixel, 30, scale, true);
         button = font(pixel, 21, scale, true);

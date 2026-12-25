@@ -1,0 +1,104 @@
+plugins {
+    id 'com.android.application'
+}
+
+configurations {
+    natives
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+    implementation project(':ui')
+    implementation "com.badlogicgames.gdx:gdx-backend-android:$gdxVersion"
+    ['arm64-v8a', 'armeabi-v7a', 'x86_64'].each { abi ->
+        natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-$abi"
+        natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-$abi"
+    }
+}
+
+android {
+    namespace = 'dev.visudo.launcher.android'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'dev.visudo.launcher'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = launcherVersion
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled = true
+    }
+
+    buildTypes {
+        release {
+            // Test builds are signed with this computer's own debug key. A key for real releases belongs to the
+            // owner and never goes into the repository; Android only updates an app signed with the same key.
+            signingConfig = signingConfigs.debug
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/*', 'META-INF/**']
+        }
+    }
+}
+
+// The native libraries come in jars, one per processor type; the folder name is what Android expects.
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def copy = tasks.register("copyNatives${variant.name.capitalize()}", CopyNatives) {
+            jars.from(configurations.natives)
+        }
+        variant.sources.jniLibs.addGeneratedSourceDirectory(copy) { it.output }
+        def icons = tasks.register("copyIcon${variant.name.capitalize()}", CopyIcon) {
+            dependsOn ':desktop:icons'
+            source = rootProject.file('desktop/build/icons/visudo/icon.png')
+        }
+        variant.sources.res.addGeneratedSourceDirectory(icons) { it.output }
+    }
+}
+
+abstract class CopyNatives extends DefaultTask {
+    @InputFiles
+    abstract ConfigurableFileCollection getJars()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    @TaskAction
+    void copy() {
+        def out = output.get().asFile
+        out.deleteDir()
+        jars.each { jar ->
+            def abi = (jar.name =~ /natives-(.+)\.jar/)[0][1]
+            new java.util.zip.ZipFile(jar).withCloseable { zip ->
+                zip.entries().findAll { it.name.endsWith('.so') }.each { entry ->
+                    def file = new File(out, "$abi/${new File(entry.name).name}")
+                    file.parentFile.mkdirs()
+                    file.bytes = zip.getInputStream(entry).bytes
+                }
+            }
+        }
+    }
+}
+
+abstract class CopyIcon extends DefaultTask {
+    @Internal
+    File source
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    @TaskAction
+    void copy() {
+        def file = new File(output.get().asFile, 'mipmap-xxxhdpi/ic_launcher.png')
+        file.parentFile.mkdirs()
+        file.bytes = source.bytes
+    }
+}

@@ -1,0 +1,80 @@
+// The Windows installer, built on any system: gradle :desktop:windowsSetup (needs "makensis" from the NSIS package).
+// It uses the same small starter program and folder layout as Java's own jpackage tool.
+def jdkName = 'OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip'
+def jdkUrl = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/$jdkName"
+def jdkHash = 'bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2'
+def jdkFile = new File(gradle.gradleUserHomeDir, "visudo/$jdkName")
+def work = layout.buildDirectory.dir('windows').get().asFile
+def modules = 'java.base,java.desktop,java.logging,java.management,jdk.management,jdk.unsupported,jdk.crypto.ec,jdk.crypto.mscapi,jdk.zipfs'
+
+def hashOf = { File f ->
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    f.eachByte(1 << 16) { bytes, n -> digest.update(bytes, 0, n) }
+    digest.digest().encodeHex().toString()
+}
+
+def windowsJdk = tasks.register('windowsJdk') {
+    outputs.file(jdkFile)
+    onlyIf { !jdkFile.exists() || hashOf(jdkFile) != jdkHash }
+    doLast {
+        jdkFile.parentFile.mkdirs()
+        new URI(jdkUrl).toURL().withInputStream { input -> jdkFile.withOutputStream { it << input } }
+        if (hashOf(jdkFile) != jdkHash) {
+            jdkFile.delete()
+            throw new GradleException('The Windows JDK is damaged')
+        }
+    }
+}
+
+def windowsModules = tasks.register('windowsModules', Copy) {
+    dependsOn windowsJdk
+    from { zipTree(jdkFile) }
+    include '*/jmods/**'
+    into "$work/jdk"
+}
+
+def windowsRuntime = tasks.register('windowsRuntime', Exec) {
+    dependsOn windowsModules
+    inputs.property('modules', modules)
+    outputs.dir("$work/image/runtime")
+    def out = new File(work, 'image/runtime')
+    doFirst {
+        out.deleteDir()
+        def jmods = new File(work, 'jdk').listFiles()[0].toString() + '/jmods'
+        commandLine "${System.getProperty('java.home')}/bin/jlink", '--module-path', jmods, '--add-modules', modules,
+                '--strip-java-debug-attributes', '--no-header-files', '--no-man-pages', '--compress', 'zip-6', '--output', out
+    }
+}
+
+def windowsImage = tasks.register('windowsImage') {
+    dependsOn windowsRuntime, 'fatJar'
+    def jarName = "visudo-launcher-${project.version}.jar"
+    def jar = layout.buildDirectory.file("dist/$jarName").get().asFile
+    inputs.file(jar)
+    outputs.files("$work/image/VisudoLauncher.exe", "$work/image/app/VisudoLauncher.cfg")
+    doLast {
+        def image = new File(work, 'image')
+        def app = new File(image, 'app')
+        app.deleteDir()
+        app.mkdirs()
+        new File(app, jarName).bytes = jar.bytes
+        new File(app, 'VisudoLauncher.cfg').text = [
+                '[Application]', "app.classpath=\$APPDIR\\$jarName", 'app.mainclass=dev.visudo.launcher.desktop.DesktopMain',
+                '', '[JavaOptions]', "java-options=-Djpackage.app-version=${project.version}", ''].join('\r\n')
+        // A jmod file is a zip with four bytes in front; ZipFile finds the content from the end.
+        def jmod = new File(new File(work, 'jdk').listFiles()[0], 'jmods/jdk.jpackage.jmod')
+        new java.util.zip.ZipFile(jmod).withCloseable { zip ->
+            def entry = zip.getEntry('classes/jdk/jpackage/internal/resources/jpackageapplauncherw.exe')
+            new File(image, 'VisudoLauncher.exe').bytes = zip.getInputStream(entry).bytes
+        }
+    }
+}
+
+tasks.register('windowsSetup', Exec) {
+    dependsOn windowsImage, 'icons'
+    def out = layout.buildDirectory.file("dist/VisudoLauncher-Setup.exe").get().asFile
+    outputs.file(out)
+    outputs.upToDateWhen { false }
+    commandLine 'makensis', '-V2', "-DVERSION=${project.version}", "-DIMAGE=$work/image",
+            "-DICON=${layout.buildDirectory.file('icons/icon.ico').get().asFile}", "-DOUT=$out", "$projectDir/windows/setup.nsi"
+}

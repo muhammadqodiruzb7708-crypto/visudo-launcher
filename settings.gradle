@@ -1,5 +1,12 @@
 pluginManagement {
     repositories {
+        google {
+            content {
+                includeGroupByRegex 'com\\.android.*'
+                includeGroupByRegex 'com\\.google.*'
+                includeGroupByRegex 'androidx.*'
+            }
+        }
         gradlePluginPortal()
         mavenCentral()
     }
@@ -7,9 +14,21 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
+        google {
+            content {
+                includeGroupByRegex 'com\\.android.*'
+                includeGroupByRegex 'com\\.google.*'
+                includeGroupByRegex 'androidx.*'
+            }
+        }
         mavenCentral()
     }
 }
 
 rootProject.name = 'visudo-launcher'
 include 'core', 'ui', 'desktop'
+
+// The Android part needs the Android SDK; everything else builds without it.
+if (System.getenv('ANDROID_HOME') || file('local.properties').exists()) {
+    include 'android'
+}
