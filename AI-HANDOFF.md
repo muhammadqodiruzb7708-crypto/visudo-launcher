@@ -2,6 +2,19 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-26, 0.3.0
+
+- Android'da o'yinning o'zi ochiladi. Yangi `engine` moduli: Amethyst-Android 1.1.7 (LGPL-3.0) yig'ish paytida olinadi, unga `engine/patches` qo'llanadi. `core` dagi `Engine` interfeysi, `android` dagi `PhoneEngine`.
+- O'yin alohida `:game` jarayonida. Tugagach menyu sababini aytadi, jurnalni yuborish mumkin, tokenlar undan o'chiriladi.
+- Shisha dizayn: `Glass` (sahnaning xira nusxasi va panellar), `Theme`, `Icons`. Bosh menyu qayta tuzildi.
+- Telefonda: xotira va grafika sozlamasi, fayldan mod qo'shish. Forge va NeoForge telefonda taklif qilinmaydi.
+
+Tekshirildi: Android 11 emulyatorida (x86_64, dasturiy grafika, juda sekin) launcher menyusidan 1.21.1 demo: Java 21 yuklandi va o'rnatildi, o'yin bosh menyusi chiqdi, ekranga bosish ishladi va demo dunyo yaratish boshlandi. Dunyo ichiga kirish ko'rilmadi: emulyator uni bir soatda ham tugatmadi (server va ishchi oqimlar ishlab turgan edi). Uchta xato shu yerda topildi va tuzatildi: Android regex'i, `Matcher.appendTail(StringBuilder)`, va native kod nomi bilan qidiradigan `CriticalNativeTest` sinfi (usiz bosishlar yetib bormaydi).
+
+**Tekshirilmadi:** dunyo ichida o'ynash va harakat tugmalari, haqiqiy telefon (arm64) va uning grafikasi, 26.x versiyalar, eski versiyalar, Fabric/Quilt modlari telefonda, serverga kirish, fayl tanlash oynasi, jurnalni yuborish oynasi.
+
+Eslatma: test uchun yengil ("atd") Android tasviri oddiy oynalarni chizmaydi, `docs/ANDROID.md` ga qarang.
+
 ## Claude, `ai/launcher-core`, 2026-12-25, 0.2.0
 
 - Forge, NeoForge, Quilt (`Loader`, `Loaders`). Forge va NeoForge o'zining rasmiy o'rnatuvchisi orqali qo'yiladi. Har bir yuklovchining modlari alohida papkada: ishlatilayotgani `mods`, qolganlari `mods-<yuklovchi>`.
