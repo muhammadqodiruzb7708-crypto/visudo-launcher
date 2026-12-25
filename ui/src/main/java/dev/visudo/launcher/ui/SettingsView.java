@@ -1,5 +1,6 @@
 package dev.visudo.launcher.ui;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
@@ -8,8 +9,9 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import dev.visudo.launcher.core.Account;
-import dev.visudo.launcher.core.Os;
+import dev.visudo.launcher.core.Renderer;
 import dev.visudo.launcher.core.Settings;
+import java.util.List;
 import java.util.Locale;
 
 /** Memory, Java, versions, account. Every change is saved at once. */
@@ -27,12 +29,14 @@ final class SettingsView extends View {
     void build(Table root) {
         Theme t = app.theme();
         Settings s = app.launcher.settings();
-        root.pad(20, 40, 24, 40);
         app.header(root, "Sozlamalar");
         Table list = new Table();
         list.top().left();
 
-        if (!app.platform.touch()) {
+        memory(list, s);
+        if (app.platform.touch()) {
+            phone(list, s);
+        } else {
             computer(list, s);
         }
         Table versions = card(list, "Sinov versiyalari", "Snapshot, beta va alfa versiyalar ham ro'yxatlarda ko'rinadi.");
@@ -58,15 +62,17 @@ final class SettingsView extends View {
         root.add(app.scroll(list)).grow();
     }
 
-    /** Settings that only mean something where the game itself runs. */
-    private void computer(Table list, Settings s) {
+    private void memory(Table list, Settings s) {
         Theme t = app.theme();
-        Table memory = card(list, "O'yin xotirasi", "Avtomatik qiymat kompyuterga qarab tanlanadi. Ko'p modli yig'mada ko'paytiring.");
-        int most = Math.max(Settings.MIN_MEMORY + 512, Os.memoryMb() * 3 / 4 / 256 * 256);
+        boolean touch = app.platform.touch();
+        Table memory = card(list, "O'yin xotirasi", touch ? "Avtomatik qiymat telefonga qarab tanlanadi. Juda ko'p bersangiz, Android o'yinni yopib qo'yishi mumkin."
+                : "Avtomatik qiymat kompyuterga qarab tanlanadi. Ko'p modli yig'mada ko'paytiring.");
+        int most = Math.max(Settings.MIN_MEMORY + 512, app.platform.memoryMb() * (touch ? 2 : 3) / 4 / 256 * 256);
         Slider slider = new Slider(Settings.MIN_MEMORY, most, 256, false, t.slider);
         slider.setValue(s.effectiveMemory());
         Label amount = app.label("", t.button, Theme.GOLD);
-        Runnable show = () -> amount.setText(String.format(Locale.ROOT, "%.1f GB", s.effectiveMemory() / 1024f) + (s.memoryMb == 0 ? " (avto)" : ""));
+        Runnable show = () -> amount.setText(touch && s.memoryMb == 0 ? "Avto"
+                : String.format(Locale.ROOT, "%.1f GB", s.effectiveMemory() / 1024f) + (s.memoryMb == 0 ? " (avto)" : ""));
         show.run();
         slider.addListener(new ChangeListener() {
             @Override
@@ -86,6 +92,28 @@ final class SettingsView extends View {
             app.rebuild();
         })).height(40).padLeft(6);
 
+    }
+
+    private void phone(Table list, Settings s) {
+        Theme t = app.theme();
+        Table draw = card(list, "Grafika", "O'yin qora ekran bo'lib qolsa yoki yopilib ketsa, boshqasini tanlab ko'ring.");
+        draw.add(app.button(s.renderer.title(), t.chipButton, () -> Dialogs.pick(app, "Grafika", "Avtomatik rejim versiyaga qarab tanlaydi.",
+                List.of(Renderer.values()), Renderer::title, s.renderer, picked -> {
+                    s.renderer = picked;
+                    Dialogs.save(app);
+                    app.rebuild();
+                }))).height(42).minWidth(180).left().expandX();
+
+        Table log = card(list, "Oxirgi o'yin jurnali", "O'yin ochilmasa, shu faylni yuboring: sababi unda yoziladi. Akkaunt kaliti fayldan o'chiriladi.");
+        log.add(app.button("Jurnalni yuborish", t.normal, () -> app.platform.open(app.launcher.root()))).height(42).left().expandX();
+
+        Table engine = card(list, "Dvigatel", "O'yinni telefonda Amethyst-Android ochadi. U ochiq kodli dastur, litsenziyasi LGPL-3.0.");
+        engine.add(app.button("Kodini ko'rish", t.normal, () -> Gdx.net.openURI("https://github.com/AngelAuraMC/Amethyst-Android")))
+                .height(42).left().expandX();
+    }
+
+    private void computer(Table list, Settings s) {
+        Theme t = app.theme();
         Table java = card(list, "O'z Java dasturingiz", "Bo'sh qoldiring: har bir versiyaga kerakli Java o'zi yuklanadi.");
         TextField path = new TextField(s.javaPath, t.field);
         path.setMessageText("Avtomatik");

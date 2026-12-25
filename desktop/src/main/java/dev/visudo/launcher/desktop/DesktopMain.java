@@ -8,6 +8,7 @@ import dev.visudo.launcher.core.BuildInfo;
 import dev.visudo.launcher.core.Launcher;
 import dev.visudo.launcher.core.Os;
 import dev.visudo.launcher.ui.LauncherApp;
+import dev.visudo.launcher.ui.Platform;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -22,12 +23,25 @@ public final class DesktopMain {
         Path root = home == null ? Os.CURRENT.defaultRoot() : Path.of(home);
         Path official = Path.of(System.getProperty("visudo.official", Os.CURRENT.officialMinecraft().toString()));
         float hour = Float.parseFloat(System.getProperty("visudo.hour", "-1"));
-        LauncherApp app = new LauncherApp(new Launcher(root, official, Os.CURRENT), DesktopMain::open, hour);
+        // -Dvisudo.touch=true shows the phone's layout, to look at it without a phone.
+        boolean touch = Boolean.getBoolean("visudo.touch");
+        Platform platform = new Platform() {
+            @Override
+            public void open(Path path) {
+                DesktopMain.open(path);
+            }
+
+            @Override
+            public boolean touch() {
+                return touch;
+            }
+        };
+        LauncherApp app = new LauncherApp(new Launcher(root, official, Os.CURRENT, null), platform, hour);
 
         Lwjgl3ApplicationConfiguration c = new Lwjgl3ApplicationConfiguration();
         c.setTitle(BuildInfo.NAME);
         c.setWindowIcon("visudo/icon.png");
-        c.setWindowedMode(1280, 760);
+        c.setWindowedMode(Integer.getInteger("visudo.width", 1280), Integer.getInteger("visudo.height", 760));
         c.setWindowSizeLimits(860, 540, -1, -1);
         c.useVsync(true);
         c.setForegroundFPS(60);

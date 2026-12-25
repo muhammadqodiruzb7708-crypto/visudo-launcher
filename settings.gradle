@@ -22,6 +22,17 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // Small Android widgets of the engine; nothing else may come from there.
+        exclusiveContent {
+            forRepository {
+                maven { url = 'https://jitpack.io' }
+            }
+            filter {
+                includeGroup 'com.github.PojavLauncherTeam'
+                includeGroup 'com.github.Mathias-Boulay'
+                includeGroup 'com.github.duanhong169'
+            }
+        }
     }
 }
 
@@ -30,5 +41,5 @@ include 'core', 'ui', 'desktop'
 
 // The Android part needs the Android SDK; everything else builds without it.
 if (System.getenv('ANDROID_HOME') || file('local.properties').exists()) {
-    include 'android'
+    include 'android', 'engine'
 }

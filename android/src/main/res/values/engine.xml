@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the engine that players see; they replace the English ones it comes with. -->
+<resources>
+    <string name="error_fatal">Launcher kutilmaganda to\'xtadi</string>
+    <string name="global_error">Xatolik</string>
+    <string name="global_restart">Qayta ochish</string>
+    <string name="mcn_exit_confirm">O\'yin majburan yopilsinmi? Saqlanmagan o\'zgarishlar yo\'qoladi.</string>
+    <string name="control_mouseoff">Sichqon o\'chirildi</string>
+    <string name="control_mouseon">Sichqon yoqildi</string>
+    <string name="control_forceclose">Majburan yopish</string>
+    <string name="control_viewout">Jurnalni ko\'rish</string>
+    <string name="control_customkey">Tugma yuborish</string>
+    <string name="quick_setting_title">Tezkor sozlamalar</string>
+    <string name="mcl_option_customcontrol">Tugmalarni o\'zgartirish</string>
+    <string name="main_share_logs">Jurnalni yuborish</string>
+    <string name="autoram_info_msg">O\'yinga %d MB xotira berildi</string>
+    <string name="memory_warning_msg">Bo\'sh xotira (%d MB) o\'yinga berilgandan (%d MB) kam. O\'yin yopilib qolsa, boshqa ilovalarni yoping yoki sozlamalarda xotirani kamaytiring.</string>
+    <string name="address_memory_warning_msg">Bo\'sh manzil xotirasi (%d MB) o\'yinga berilgandan (%d MB) kam, o\'yin yopilib qolishi mumkin. Sozlamalarda xotirani kamaytiring.</string>
+    <string name="lazy_service_default_title">Visudo Launcher</string>
+    <string name="notification_game_runs">O\'yin ochiq turibdi</string>
+    <string name="notification_terminate">Yopish</string>
+    <string name="log_view_label_log_output">O\'yin jurnali:</string>
+</resources>

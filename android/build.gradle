@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+/** Phones use the first two; x86_64 is for emulators: -PengineAbis=x86_64 */
+def abis = (findProperty('engineAbis') ?: 'arm64-v8a,armeabi-v7a').toString().split(',') as List
+
 configurations {
     natives
 }
@@ -9,8 +12,9 @@ configurations {
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
     implementation project(':ui')
+    implementation project(':engine')
     implementation "com.badlogicgames.gdx:gdx-backend-android:$gdxVersion"
-    ['arm64-v8a', 'armeabi-v7a', 'x86_64'].each { abi ->
+    abis.each { abi ->
         natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-$abi"
         natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-$abi"
     }
@@ -23,8 +27,12 @@ android {
     defaultConfig {
         applicationId = 'dev.visudo.launcher'
         minSdk = 26
-        targetSdk = 36
-        versionCode = 2
+        // What the engine is made for; Android gives newer apps rules it does not know yet.
+        targetSdk = 34
+        versionCode = 3
+        ndk {
+            abiFilters.addAll(abis)
+        }
         versionName = launcherVersion
     }
 
@@ -43,6 +51,12 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // The game loads these by their path on the disk.
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/libcutils.so']
+            pickFirsts += ['**/libc++_shared.so', '**/libbytehook.so']
+        }
         resources {
             excludes += ['META-INF/*', 'META-INF/**']
         }

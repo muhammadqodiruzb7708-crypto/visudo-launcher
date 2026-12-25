@@ -27,10 +27,9 @@ final class ServersView extends View {
     @Override
     void build(Table root) {
         Theme t = app.theme();
-        root.pad(20, 40, 24, 40);
         Table head = app.header(root, "Serverlar");
         head.add(app.button("Yangilash", t.normal, () -> app.open(new ServersView(app)))).width(150).height(44).padRight(8);
-        head.add(app.button("+ Server", t.primary, () -> Dialogs.server(app, app::rebuild))).width(150).height(44);
+        head.add(app.iconButton(Icons.PLUS, "Server", t.primary, () -> Dialogs.server(app, app::rebuild))).width(150).height(44);
 
         Table list = new Table();
         list.top();

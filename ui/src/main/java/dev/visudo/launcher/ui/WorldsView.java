@@ -40,9 +40,8 @@ final class WorldsView extends View {
     @Override
     void build(Table root) {
         Theme t = app.theme();
-        root.pad(20, 40, 24, 40);
         Table head = app.header(root, "Yakka o'yin");
-        head.add(app.button("+ Yangi dunyo", t.primary, this::create)).width(190).height(44);
+        head.add(app.iconButton(Icons.PLUS, "Yangi dunyo", t.primary, this::create)).width(190).height(44);
 
         Table list = new Table();
         list.top();

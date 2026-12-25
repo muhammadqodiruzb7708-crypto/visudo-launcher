@@ -1,23 +1,40 @@
 package dev.visudo.launcher.android;
 
+import android.app.ActivityManager;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.widget.Toast;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.android.AndroidApplication;
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
 import dev.visudo.launcher.core.Launcher;
 import dev.visudo.launcher.core.Os;
 import dev.visudo.launcher.ui.LauncherApp;
 import dev.visudo.launcher.ui.Platform;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
+import java.util.function.Consumer;
+import net.kdt.pojavlaunch.Engine;
 
-/** Start on phones and tablets. Shows the same menu; the game itself does not run here yet. */
+/** Start on phones and tablets: the menu. The game opens over it, see {@link PhoneEngine}. */
 public final class AndroidMain extends AndroidApplication {
+    private static final int PICK = 71;
+
+    private Launcher launcher;
+    private volatile Consumer<Path> picked;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Path root = getFilesDir().toPath().resolve("launcher");
-        Os os = new Os("android", Build.SUPPORTED_ABIS[0], Build.VERSION.RELEASE);
-        Launcher launcher = new Launcher(root, root.resolve("official"), os);
+        Os os = new Os("android", Os.archOf(Build.SUPPORTED_ABIS[0]), Build.VERSION.RELEASE);
+        launcher = new Launcher(root, root.resolve("official"), os, new PhoneEngine(this));
 
         AndroidApplicationConfiguration c = new AndroidApplicationConfiguration();
         c.depth = 24;
@@ -29,15 +46,78 @@ public final class AndroidMain extends AndroidApplication {
         initialize(new LauncherApp(launcher, new Phone(), -1), c);
     }
 
-    private static final class Phone implements Platform {
+    private final class Phone implements Platform {
         @Override
         public void open(Path path) {
-            // The files are private to the app: there is no program to show them with.
+            // The files are private to the app; the log is the only one that is ever shown to somebody.
+            runOnUiThread(() -> {
+                if (Engine.log().isFile()) {
+                    Engine.shareLog(AndroidMain.this);
+                } else {
+                    Toast.makeText(AndroidMain.this, "Jurnal hali yo'q: avval o'yinni oching", Toast.LENGTH_LONG).show();
+                }
+            });
         }
 
         @Override
         public boolean touch() {
             return true;
+        }
+
+        @Override
+        public void pick(Consumer<Path> done) {
+            picked = done;
+            Intent ask = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(ask, PICK);
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(AndroidMain.this, "Bu telefonda fayl tanlash oynasi yo'q", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @Override
+        public int memoryMb() {
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(info);
+            return (int) (info.totalMem >> 20);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        Consumer<Path> done = picked;
+        if (request != PICK || result != RESULT_OK || data == null || data.getData() == null || done == null) {
+            return;
+        }
+        picked = null;
+        Uri from = data.getData();
+        // The file may lie in the cloud: copying it is no work for the screen's own thread.
+        new Thread(() -> {
+            try {
+                Path copy = copy(from);
+                Gdx.app.postRunnable(() -> done.accept(copy));
+            } catch (IOException | RuntimeException e) {
+                Gdx.app.error("visudo", "picked file", e);
+                runOnUiThread(() -> Toast.makeText(this, "Faylni o'qib bo'lmadi", Toast.LENGTH_LONG).show());
+            }
+        }, "pick").start();
+    }
+
+    private Path copy(Uri from) throws IOException {
+        String name = "fayl.zip";
+        try (Cursor c = getContentResolver().query(from, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) {
+                name = c.getString(0);
+            }
+        }
+        try (InputStream in = getContentResolver().openInputStream(from)) {
+            if (in == null) {
+                throw new IOException("empty");
+            }
+            return launcher.receive(name, in);
         }
     }
 }

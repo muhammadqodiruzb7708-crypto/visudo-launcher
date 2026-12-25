@@ -5,7 +5,6 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.NinePatch;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ProgressBar;
@@ -14,15 +13,17 @@ import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
-import com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable;
+import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 
-/** Colors, fonts and the look of every control. Made again whenever the size of the window changes the scale. */
+/** Colors, fonts and the glass every control is made of. Made again whenever the size of the window changes the scale. */
 final class Theme implements Disposable {
     static final Color TEXT = new Color(0xf4f1e8ff);
-    static final Color MUTED = new Color(0xb4bac9ff);
-    static final Color ACCENT = new Color(0x4fd8cdff);
+    static final Color MUTED = new Color(0xc3cbdeff);
+    /** Text on the bright glass of the main button. */
+    static final Color INK = new Color(0x06222cff);
+    static final Color ACCENT = new Color(0x7df5e6ff);
     static final Color GOLD = new Color(0xffd27aff);
     static final Color BAD = new Color(0xff8f83ff);
     static final Color GOOD = new Color(0x8fe08aff);
@@ -31,21 +32,20 @@ final class Theme implements Disposable {
     final BitmapFont logo;
     final BitmapFont title;
     final BitmapFont button;
-    /** Names of worlds, servers and mods: a plain font, because every letter and digit must be clear. */
     final BitmapFont name;
     final BitmapFont body;
     final BitmapFont small;
+    final BitmapFont icon;
+    final BitmapFont iconBig;
 
     final Drawable panel;
     final Drawable card;
-    final Drawable cardOver;
     final Drawable veil;
     final Drawable chip;
     final TextButton.TextButtonStyle normal;
     final TextButton.TextButtonStyle primary;
     final TextButton.TextButtonStyle quiet;
     final TextButton.TextButtonStyle tab;
-    /** Lines of the version list; digits need the plain font. */
     final TextButton.TextButtonStyle line;
     final TextButton.TextButtonStyle chipButton;
     final TextField.TextFieldStyle field;
@@ -53,62 +53,60 @@ final class Theme implements Disposable {
     final Slider.SliderStyle slider;
     final ProgressBar.ProgressBarStyle progress;
 
-    Theme(float scale) {
+    Theme(float scale, Glass glass) {
         FreeTypeFontGenerator pixel = own(new FreeTypeFontGenerator(Gdx.files.classpath("visudo/fonts/PixelifySans.ttf")));
-        FreeTypeFontGenerator plain = own(new FreeTypeFontGenerator(Gdx.files.classpath("visudo/fonts/FiraSans.ttf")));
-        logo = font(pixel, 62, scale, true);
-        title = font(pixel, 30, scale, true);
-        button = font(pixel, 21, scale, true);
-        name = font(plain, 20, scale, false);
-        body = font(plain, 17, scale, false);
-        small = font(plain, 14, scale, true);
+        FreeTypeFontGenerator medium = own(new FreeTypeFontGenerator(Gdx.files.classpath("visudo/fonts/Manrope-Medium.ttf")));
+        FreeTypeFontGenerator bold = own(new FreeTypeFontGenerator(Gdx.files.classpath("visudo/fonts/Manrope-Bold.ttf")));
+        FreeTypeFontGenerator signs = own(new FreeTypeFontGenerator(Gdx.files.classpath("visudo/fonts/Lucide.ttf")));
+        logo = font(pixel, 58, scale, FreeTypeFontGenerator.DEFAULT_CHARS, true);
+        title = font(bold, 26, scale, FreeTypeFontGenerator.DEFAULT_CHARS, false);
+        button = font(bold, 17, scale, FreeTypeFontGenerator.DEFAULT_CHARS, false);
+        name = font(bold, 17, scale, FreeTypeFontGenerator.DEFAULT_CHARS, false);
+        body = font(medium, 16, scale, FreeTypeFontGenerator.DEFAULT_CHARS, false);
+        small = font(medium, 13, scale, FreeTypeFontGenerator.DEFAULT_CHARS, false);
+        icon = font(signs, 20, scale, Icons.ALL, false);
+        iconBig = font(signs, 30, scale, Icons.ALL, false);
 
-        panel = box(0x0d1222e0, 0x2a3552ff, 0, 0, 14);
-        card = box(0x18203ae6, 0x2b3658ff, 0, 0, 10);
-        cardOver = box(0x212c4eee, 0x4fd8cdff, 0, 0, 10);
-        veil = box(0x060914b8, 0x060914b8, 0, 0, 0);
-        chip = box(0x0a0f1ee6, 0x35426aff, 0, 0, 6);
+        panel = glass.new Pane(0x16213fa8, 0x0a1026c8, 0xffffff90, 26, 16, 14).glow(0x00000070, 30);
+        card = glass.new Pane(0x1e2c4e90, 0x121b34a8, 0xffffff50, 18, 14, 8);
+        veil = solid(0x05081580);
+        chip = glass.new Pane(0x0e1730b0, 0x0a1126c0, 0xffffff60, 19, 14, 5);
 
-        normal = button(box(0x222c49f0, 0x0a0e1aff, 0x3c4a74ff, 0x161d33ff, 12),
-                box(0x2e3b62ff, 0xf4f1e8ff, 0x5266a0ff, 0x1d2743ff, 12), box(0x171f36ff, 0xf4f1e8ff, 0x10162aff, 0x2e3b62ff, 12), TEXT);
-        primary = button(box(0x138f86ff, 0x06302eff, 0x37c4b8ff, 0x0b5f5aff, 12),
-                box(0x18a89dff, 0xf4f1e8ff, 0x5fe0d5ff, 0x0d746dff, 12), box(0x0c6761ff, 0xf4f1e8ff, 0x084844ff, 0x138f86ff, 12), Color.WHITE);
-        quiet = button(box(0x00000000, 0x00000000, 0, 0, 8), box(0x2a355888, 0x4a5a8aff, 0, 0, 8), box(0x18203aff, 0x4a5a8aff, 0, 0, 8), MUTED);
+        normal = button(glass.new Pane(0x4a5d9280, 0x222f5598, 0xffffff70, 16, 14, 6),
+                glass.new Pane(0x6d84c090, 0x33457aa8, 0xffffffc0, 16, 14, 6),
+                glass.new Pane(0x151f3ec0, 0x1b2850c0, 0xffffffa0, 16, 14, 6), TEXT);
+        primary = button(glass.new Pane(0x7df5e6d8, 0x27bccad8, 0xffffffd0, 18, 14, 6).glow(0x2fe0d060, 16),
+                glass.new Pane(0xa8fff4e0, 0x45d6e2e0, 0xffffffff, 18, 14, 6).glow(0x2fe0d090, 20),
+                glass.new Pane(0x27bccae0, 0x1b93a8e0, 0xffffffb0, 18, 14, 6).glow(0x2fe0d040, 10), INK);
+        quiet = button(null, glass.new Pane(0x4a5d9270, 0x2a386270, 0xffffff50, 14, 12, 6),
+                glass.new Pane(0x1a254590, 0x1a254590, 0xffffff50, 14, 12, 6), MUTED);
         quiet.overFontColor = TEXT;
-        tab = button(box(0x10172bcc, 0x2a3552ff, 0, 0, 10), box(0x212c4eff, 0x4a5a8aff, 0, 0, 10), box(0x212c4eff, 0x4fd8cdff, 0, 0, 10), MUTED);
-        tab.checked = box(0x1a5b62ff, 0x4fd8cdff, 0, 0, 10);
-        tab.checkedFontColor = TEXT;
+        tab = button(glass.new Pane(0x33426d78, 0x18224090, 0xffffff40, 17, 14, 5), glass.new Pane(0x566ba288, 0x2a386298, 0xffffff90, 17, 14, 5),
+                glass.new Pane(0x1a2545b0, 0x1a2545b0, 0xffffff90, 17, 14, 5), MUTED);
+        tab.checked = glass.new Pane(0xeaf4ffd8, 0xc4d6f0d8, 0xffffffff, 17, 14, 5);
+        tab.checkedFontColor = INK;
+        // Lines of the version list.
         line = new TextButton.TextButtonStyle(tab);
-        line.font = name;
         line.fontColor = TEXT;
-        chipButton = button(box(0x0a0f1ee6, 0x4a5a8aff, 0, 0, 8), box(0x18203aff, 0xffd27aff, 0, 0, 8), box(0x060914ff, 0xffd27aff, 0, 0, 8), GOLD);
-        chipButton.font = small;
+        chipButton = button(glass.new Pane(0x2c3b66a0, 0x141d38b0, 0xffffff70, 18, 14, 5), glass.new Pane(0x4a5d92a8, 0x222f55b0, 0xffd27ad0, 18, 14, 5),
+                glass.new Pane(0x0e1730d0, 0x0e1730d0, 0xffd27ad0, 18, 14, 5), GOLD);
+        chipButton.disabledFontColor = MUTED;
 
-        field = new TextField.TextFieldStyle(body, TEXT, box(0xf4f1e8ff, 0xf4f1e8ff, 0, 0, 0), box(0x2b7f8fff, 0x2b7f8fff, 0, 0, 0),
-                box(0x0a0f1ef0, 0x35426aff, 0, 0, 10));
-        field.focusedBackground = box(0x0a0f1eff, 0x4fd8cdff, 0, 0, 10);
+        field = new TextField.TextFieldStyle(body, TEXT, solid(0xffffffff), solid(0x3fb8c8a0), glass.new Pane(0x070c1cb8, 0x0c1329b0, 0xffffff40, 15, 14, 8));
+        field.focusedBackground = glass.new Pane(0x070c1cd0, 0x0c1329c8, 0x7df5e6d0, 15, 14, 8);
         field.messageFont = body;
-        field.messageFontColor = new Color(0x7f89a3ff);
+        field.messageFontColor = new Color(0xa9b4cdff);
         field.cursor.setMinWidth(2);
 
         scroll = new ScrollPane.ScrollPaneStyle();
-        scroll.vScroll = box(0x0a0f1e88, 0x0a0f1e88, 0, 0, 0);
-        scroll.vScroll.setMinWidth(8);
-        scroll.vScrollKnob = box(0x4a5a8aff, 0x4a5a8aff, 0, 0, 0);
-        scroll.vScrollKnob.setMinWidth(8);
+        scroll.vScrollKnob = glass.new Pane(0xffffff90, 0xffffff90, 0xffffff40, 3, 0, 0).size(6, 30);
 
-        slider = new Slider.SliderStyle(box(0x0a0f1eff, 0x35426aff, 0, 0, 0), box(0x37c4b8ff, 0x06302eff, 0x8ff0e7ff, 0x138f86ff, 0));
-        slider.background.setMinHeight(10);
-        slider.knob.setMinWidth(16);
-        slider.knob.setMinHeight(26);
-        slider.knobBefore = box(0x138f86ff, 0x35426aff, 0, 0, 0);
-        slider.knobBefore.setMinHeight(10);
+        slider = new Slider.SliderStyle(glass.new Pane(0x070c1cc0, 0x0c1329c0, 0xffffff40, 5, 0, 0).size(0, 10),
+                glass.new Pane(0xffffffff, 0xdce9f5ff, 0xffffffff, 13, 0, 0).glow(0x00000060, 6).size(26, 26));
+        slider.knobBefore = glass.new Pane(0x7df5e6e8, 0x27bccae8, 0xffffff80, 5, 0, 0).size(0, 10);
 
-        progress = new ProgressBar.ProgressBarStyle(box(0x0a0f1eff, 0x35426aff, 0, 0, 0), null);
-        progress.background.setMinHeight(18);
-        progress.knobBefore = box(0x138f86ff, 0x0a0f1eff, 0x37c4b8ff, 0x0b5f5aff, 0);
-        progress.knobBefore.setMinHeight(18);
-        progress.knobBefore.setMinWidth(8);
+        progress = new ProgressBar.ProgressBarStyle(glass.new Pane(0x070c1cc0, 0x0c1329c0, 0xffffff40, 7, 0, 0).size(0, 14), null);
+        progress.knobBefore = glass.new Pane(0x7df5e6e8, 0x27bccae8, 0xffffffa0, 7, 0, 0).glow(0x2fe0d050, 8).size(14, 14);
     }
 
     Label.LabelStyle label(BitmapFont font, Color color) {
@@ -119,46 +117,29 @@ final class Theme implements Disposable {
         TextButton.TextButtonStyle s = new TextButton.TextButtonStyle(up, down, null, button);
         s.over = over;
         s.focused = over;
-        s.disabled = box(0x151b2ce0, 0x0a0e1aff, 0, 0, 12);
+        s.disabled = up;
         s.fontColor = text;
-        s.disabledFontColor = new Color(0x737c93ff);
+        s.disabledFontColor = new Color(0x8f99b2ff);
         return s;
     }
 
-    /** A flat box with a two pixel frame and, when given, a light upper and a dark lower edge inside it. */
-    private Drawable box(int fill, int frame, int light, int dark, int padding) {
-        int n = 12;
-        Pixmap p = new Pixmap(n, n, Pixmap.Format.RGBA8888);
+    private Drawable solid(int color) {
+        Pixmap p = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         p.setBlending(Pixmap.Blending.None);
-        for (int y = 0; y < n; y++) {
-            for (int x = 0; x < n; x++) {
-                int edge = Math.min(Math.min(x, y), Math.min(n - 1 - x, n - 1 - y));
-                int c = fill;
-                if (edge < 2) {
-                    c = frame;
-                } else if (light != 0 && (y < 4 || x < 4) && x < n - 4) {
-                    c = light;
-                } else if (dark != 0 && (y >= n - 4 || x >= n - 4)) {
-                    c = dark;
-                }
-                p.drawPixel(x, y, c);
-            }
-        }
+        p.drawPixel(0, 0, color);
         Texture t = own(new Texture(p));
-        t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         p.dispose();
-        NinePatchDrawable d = new NinePatchDrawable(new NinePatch(t, 4, 4, 4, 4));
-        d.setPadding(padding * 0.7f, padding * 1.4f, padding * 0.7f, padding * 1.4f);
+        TextureRegionDrawable d = new TextureRegionDrawable(t);
         d.setMinWidth(0);
         d.setMinHeight(0);
         return d;
     }
 
-    private BitmapFont font(FreeTypeFontGenerator g, int size, float scale, boolean shadow) {
+    private BitmapFont font(FreeTypeFontGenerator g, int size, float scale, String characters, boolean shadow) {
         FreeTypeFontGenerator.FreeTypeFontParameter p = new FreeTypeFontGenerator.FreeTypeFontParameter();
         p.size = Math.max(8, Math.round(size * scale));
         p.incremental = true;
-        p.characters = FreeTypeFontGenerator.DEFAULT_CHARS;
+        p.characters = characters;
         p.minFilter = Texture.TextureFilter.Linear;
         p.magFilter = Texture.TextureFilter.Linear;
         if (shadow) {
