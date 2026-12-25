@@ -171,9 +171,9 @@ public final class Launcher {
 
     // --- plain start ---
 
-    /** Starts a version at its own menu. Without an account this is the game's official demo. */
+    /** Starts a version at its own menu. Test builds open the game's official demo when nobody is signed in. */
     public GameSession play(String version, Progress progress) throws IOException, LauncherException {
-        Account account = accounts.current() == null ? null : accounts.ready();
+        Account account = accounts.current() == null && BuildInfo.DEMO ? null : accounts.ready();
         return start(instances.get(version), account, LaunchPlan.Target.MENU, progress);
     }
 
@@ -182,7 +182,7 @@ public final class Launcher {
         if (ownJava != null && !Files.isRegularFile(ownJava)) {
             throw new LauncherException("Sozlamalardagi Java topilmadi: " + ownJava);
         }
-        return new Installer(root, os, versions()).install(instance.game(), instance.fabric(), ownJava, instance.dir(), progress);
+        return new Installer(root, os, versions()).install(instance, ownJava, progress);
     }
 
     private GameSession start(Instances.Instance instance, Account account, LaunchPlan.Target target, Progress progress)
@@ -191,6 +191,10 @@ public final class Launcher {
             throw new LauncherException("Telefonda o'yin hali ishga tushmaydi.");
         }
         Installer.Installed ready = prepare(instance, progress);
+        if (account == null && instance.loader() != Loader.NONE && ready.json().has("minecraftArguments")) {
+            // Old mod loaders drop the "demo" argument and would open the full game without an account.
+            throw new LauncherException("Bu versiyani modlar bilan ochish uchun akkauntga kirish kerak.");
+        }
         progress.check();
         progress.stage("Minecraft " + instance.game() + " ochilmoqda");
         List<String> command = LaunchPlan.command(ready, account, target, instance.dir(), settings.effectiveMemory(), os);
@@ -210,8 +214,20 @@ public final class Launcher {
 
     // --- mods, resource packs, shaders ---
 
+    public Loader loader(String version) throws IOException {
+        return instances.get(version).loader();
+    }
+
+    /** Chooses the mod loader of a version; mods of the old one are put aside, not deleted. */
+    public void setLoader(String version, Loader loader, Progress progress) throws IOException, LauncherException {
+        requireStopped(version);
+        Instances.Instance instance = instances.get(version);
+        progress.stage(loader.title() + " tekshirilmoqda");
+        instances.withLoader(instance, loader, loader == Loader.NONE ? null : Loaders.newest(loader, version));
+    }
+
     public Modrinth.Page search(Modrinth.Kind kind, String text, String version, int offset, int limit) throws IOException {
-        return Modrinth.search(kind, text, version, offset, limit);
+        return Modrinth.search(kind, text, version, instances.get(version).loader(), offset, limit);
     }
 
     public List<Modrinth.Installed> installed(String version) throws IOException {
@@ -221,38 +237,70 @@ public final class Launcher {
     /** Works while the game runs as well: a resource pack shows up in the game's own list at once. */
     public List<Modrinth.Installed> install(Modrinth.Kind kind, Modrinth.Project project, String version, Progress progress)
             throws IOException, LauncherException {
-        return Modrinth.install(kind, project.id(), project.title(), instanceFor(kind, version, progress), progress);
+        return Modrinth.install(kind, project.id(), project.title(), instanceFor(kind, version, Loader.FABRIC, progress), progress);
     }
 
     /** Adds a mod, resource pack or shader file downloaded from any other site. */
     public Modrinth.Installed addFile(Path file, String version, Progress progress) throws IOException, LauncherException {
         Modrinth.Kind kind = Modrinth.kindOf(file);
-        Instances.Instance instance = instanceFor(kind, version, progress);
+        List<Loader> fits = kind == Modrinth.Kind.MOD ? Modrinth.loadersOf(file) : List.of(Loader.FABRIC);
+        Instances.Instance instance = instanceFor(kind, version, fits.get(0), progress);
+        if (kind == Modrinth.Kind.MOD && !fits.contains(instance.loader())) {
+            throw new LauncherException(file.getFileName() + " " + fits.get(0).title() + " uchun, bu versiyada esa "
+                    + instance.loader().title() + " tanlangan.");
+        }
         if (kind == Modrinth.Kind.SHADER) {
             Modrinth.requireIris(instance, progress);
         }
         return Modrinth.addFile(file, kind, instance);
     }
 
-    /** Mods and shaders need Fabric; resource packs work with the plain game. */
-    private Instances.Instance instanceFor(Modrinth.Kind kind, String version, Progress progress) throws IOException, LauncherException {
+    /** Mods and shaders need a loader; resource packs work with the plain game. */
+    private Instances.Instance instanceFor(Modrinth.Kind kind, String version, Loader wanted, Progress progress)
+            throws IOException, LauncherException {
         Instances.Instance instance = instances.get(version);
-        if (kind == Modrinth.Kind.RESOURCE_PACK || instance.fabric() != null) {
+        if (kind == Modrinth.Kind.RESOURCE_PACK || instance.loader() != Loader.NONE) {
             return instance;
         }
-        progress.stage("Fabric tayyorlanmoqda");
-        return instances.withFabric(instance, Fabric.newestLoader(version));
+        progress.stage(wanted.title() + " tayyorlanmoqda");
+        return instances.withLoader(instance, wanted, Loaders.newest(wanted, version));
     }
 
-    public boolean hasFabric(String version) throws IOException {
-        return instances.get(version).fabric() != null;
+    /** Newer files on Modrinth for what is installed. Files added by hand are recognised by their content. */
+    public List<Modrinth.Update> updates(String version) throws IOException {
+        return Modrinth.updates(instances.get(version));
+    }
+
+    public void update(String version, List<Modrinth.Update> updates, Progress progress) throws IOException, LauncherException {
+        requireStopped(version);
+        Modrinth.update(instances.get(version), updates, progress);
+    }
+
+    /** How many files the last update replaced; 0 when there is nothing to undo. */
+    public int undoSize(String version) throws IOException {
+        return Modrinth.undoSize(instances.get(version));
+    }
+
+    /** Brings back the files the last update replaced. */
+    public void undoUpdate(String version) throws IOException, LauncherException {
+        requireStopped(version);
+        Modrinth.undo(instances.get(version));
     }
 
     public Path folder(String version) throws IOException {
         return instances.get(version).dir();
     }
 
-    public void uninstall(String version, Modrinth.Installed item) throws IOException {
+    public void uninstall(String version, Modrinth.Installed item) throws IOException, LauncherException {
+        if (!item.kind().equals(Modrinth.Kind.RESOURCE_PACK.name())) {
+            requireStopped(version);
+        }
         Modrinth.remove(instances.get(version), item);
+    }
+
+    private void requireStopped(String version) throws LauncherException {
+        if (running(version)) {
+            throw new LauncherException("Avval Minecraft " + version + " ni yoping, uning modlari hozir ishlatilmoqda.");
+        }
     }
 }

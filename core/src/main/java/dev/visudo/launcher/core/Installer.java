@@ -35,15 +35,21 @@ final class Installer {
         this.versions = versions;
     }
 
-    /** @param loader Fabric loader version, or null for the plain game
-     *  @param ownJava the player's own Java, or null to use the one Mojang ships for this version */
-    Installed install(String game, String loader, Path ownJava, Path instanceDir, Progress progress)
-            throws IOException, LauncherException {
+    /** @param ownJava the player's own Java, or null to use the one Mojang ships for this version */
+    Installed install(Instances.Instance instance, Path ownJava, Progress progress) throws IOException, LauncherException {
+        String game = instance.game();
+        Loader loader = instance.loader();
         progress.stage(game + " tekshirilmoqda");
         Path versionsDir = root.resolve("versions");
         JsonObject json = versions.json(game, versionsDir);
-        if (loader != null) {
-            json = Versions.merge(json, Fabric.profile(game, loader, versionsDir));
+        JavaRuntimes runtimes = new JavaRuntimes(root.resolve("java"), os);
+        Path java = ownJava;
+        if (java == null) {
+            String component = Json.str(Json.obj(json, "javaVersion"), "component", "jre-legacy");
+            java = runtimes.ensure(component, progress);
+        }
+        if (loader != Loader.NONE) {
+            json = Versions.merge(json, Loaders.profile(loader, game, instance.loaderVersion(), root, java, runtimes, progress));
         }
 
         List<Downloads.Item> files = new ArrayList<>();
@@ -59,7 +65,6 @@ final class Installer {
         JsonObject client = Json.obj(Json.obj(json, "downloads"), "client");
         Path jar = versionsDir.resolve(game).resolve(game + ".jar");
         files.add(new Downloads.Item(Json.str(client, "url", ""), jar, Json.str(client, "sha1", ""), Json.num(client, "size", 0)));
-        classpath.add(jar);
 
         Path logConfig = null;
         JsonObject log = Json.obj(Json.obj(json, "logging"), "client");
@@ -70,19 +75,28 @@ final class Installer {
         }
         Downloads.run("Minecraft " + game + " yuklanmoqda", files, progress);
 
-        Path gameAssets = assets(json, instanceDir, progress);
+        classpath.add(loader.hasInstaller() ? ownCopy(jar, Json.str(json, "id", game), versionsDir) : jar);
+
+        Path gameAssets = assets(json, instance.dir(), progress);
         Path natives = root.resolve("natives").resolve(game);
         for (int i = 0; i < nativeJars.size(); i++) {
             extractNatives(nativeJars.get(i), Json.arr(Json.obj(nativeLibraries.get(i), "extract"), "exclude"), natives);
         }
         Files.createDirectories(natives);
 
-        Path java = ownJava;
-        if (java == null) {
-            String component = Json.str(Json.obj(json, "javaVersion"), "component", "jre-legacy");
-            java = new JavaRuntimes(root.resolve("java"), os).ensure(component, progress);
-        }
         return new Installed(game, json, List.copyOf(classpath), natives, root.resolve("assets"), gameAssets, logConfig, java);
+    }
+
+    /**
+     * Forge and NeoForge expect the game's file under the name of their own version, the way the official launcher
+     * keeps it, and leave out exactly that name when they look for mods.
+     */
+    private static Path ownCopy(Path jar, String id, Path versionsDir) throws IOException {
+        Path copy = FileTools.inside(versionsDir, id + "/" + id + ".jar");
+        if (!Files.isRegularFile(copy) || Files.size(copy) != Files.size(jar)) {
+            Files.copy(jar, copy, StandardCopyOption.REPLACE_EXISTING);
+        }
+        return copy;
     }
 
     private void addLibrary(JsonObject lib, List<Downloads.Item> files, Set<Path> classpath,
@@ -93,7 +107,10 @@ final class Installer {
         JsonObject artifact = Json.obj(downloads, "artifact");
         if (artifact.has("path")) {
             Path target = FileTools.inside(libraries, Json.str(artifact, "path", ""));
-            files.add(new Downloads.Item(Json.str(artifact, "url", ""), target, Json.str(artifact, "sha1", ""), Json.num(artifact, "size", 0)));
+            // No address: the loader's installer has made this file on this computer.
+            if (!Json.str(artifact, "url", "").isEmpty()) {
+                files.add(new Downloads.Item(Json.str(artifact, "url", ""), target, Json.str(artifact, "sha1", ""), Json.num(artifact, "size", 0)));
+            }
             classpath.add(target);
         } else if (!downloads.has("classifiers") && !lib.has("natives")) {
             // Mod loaders give only a name and the address of a Maven repository.

@@ -10,6 +10,8 @@ public final class BuildInfo {
     public static final String NAME = "Visudo Launcher";
     public static final String VERSION;
     public static final String MICROSOFT_CLIENT_ID;
+    /** Only in test builds (-Pdemo=true): the game's own demo opens without an account. */
+    public static final boolean DEMO;
 
     static {
         Properties p = new Properties();
@@ -20,6 +22,7 @@ public final class BuildInfo {
         }
         VERSION = p.getProperty("version", "dev").trim();
         MICROSOFT_CLIENT_ID = p.getProperty("microsoft.clientId", "").trim();
+        DEMO = Boolean.parseBoolean(p.getProperty("demo", "false").trim());
     }
 
     private BuildInfo() {
