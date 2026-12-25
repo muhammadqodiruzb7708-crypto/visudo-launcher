@@ -1,0 +1,361 @@
+package dev.visudo.launcher.ui;
+
+import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.InputListener;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
+import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.utils.Align;
+import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import dev.visudo.launcher.core.Account;
+import dev.visudo.launcher.core.GameSession;
+import dev.visudo.launcher.core.Http;
+import dev.visudo.launcher.core.Launcher;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** The window: the living background, the current screen, and whatever lies on top of it. */
+public final class LauncherApp extends ApplicationAdapter {
+    final Launcher launcher;
+    final Platform platform;
+    final Jobs jobs = new Jobs();
+    private final float fixedHour;
+    private final List<GameSession> games = new ArrayList<>();
+    private Scene scene;
+    private Stage stage;
+    private ScreenViewport viewport;
+    private Theme theme;
+    private float scale;
+    private View view;
+    private Table root;
+    private Table overlay;
+    private Consumer<Table> overlayContent;
+    private Runnable overlayBack;
+    private Label toast;
+    private float watch;
+
+    /** @param fixedHour hour of the day the scene stays at, or a negative number to follow the clock */
+    public LauncherApp(Launcher launcher, Platform platform, float fixedHour) {
+        this.launcher = launcher;
+        this.platform = platform;
+        this.fixedHour = fixedHour;
+    }
+
+    @Override
+    public void create() {
+        scene = new Scene(fixedHour);
+        viewport = new ScreenViewport();
+        stage = new Stage(viewport);
+        stage.addListener(new InputListener() {
+            @Override
+            public boolean keyDown(InputEvent event, int key) {
+                if (key == Input.Keys.ESCAPE || key == Input.Keys.BACK) {
+                    back();
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
+            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                if (overlay == null && scene.touchesFigure(x / stage.getWidth() * 2 - 1, y / stage.getHeight() * 2 - 1)) {
+                    scene.avatar.wave();
+                }
+                if (!(event.getTarget() instanceof com.badlogic.gdx.scenes.scene2d.ui.TextField)) {
+                    stage.setKeyboardFocus(null);
+                }
+                return false;
+            }
+        });
+        Gdx.input.setInputProcessor(stage);
+        Gdx.input.setCatchKey(Input.Keys.BACK, true);
+        view = new HomeView(this);
+        wearSkin();
+    }
+
+    // --- moving between screens ---
+
+    void open(View next) {
+        view = next;
+        scene.go(next.shot());
+        overlay = null;
+        overlayContent = null;
+        rebuild();
+        root.getColor().a = 0;
+        root.addAction(Actions.fadeIn(0.18f));
+    }
+
+    void home() {
+        open(new HomeView(this));
+    }
+
+    private void back() {
+        if (overlayBack != null) {
+            overlayBack.run();
+        } else if (overlay == null && !(view instanceof HomeView)) {
+            home();
+        }
+    }
+
+    /** Builds the current screen again, keeping an open dialog. */
+    void rebuild() {
+        clearStage();
+        overlay = null;
+        toast = null;
+        root = new Table();
+        root.setFillParent(true);
+        stage.addActor(root);
+        view.build(root);
+        if (overlayContent != null) {
+            showOverlay();
+        }
+    }
+
+    /** Stage.clear() would also remove our own key and touch listener. */
+    private void clearStage() {
+        stage.unfocusAll();
+        stage.getRoot().clearChildren();
+    }
+
+    /**
+     * Shows a dialog over everything.
+     *
+     * @param back what Esc does; null when the dialog must be answered
+     */
+    void overlay(Runnable back, Consumer<Table> content) {
+        closeOverlay();
+        overlayContent = content;
+        overlayBack = back;
+        showOverlay();
+    }
+
+    private void showOverlay() {
+        overlay = new Table();
+        overlay.setFillParent(true);
+        overlay.setBackground(theme.veil);
+        overlay.setTouchable(Touchable.enabled);
+        Table panel = new Table();
+        panel.setBackground(theme.panel);
+        panel.pad(22, 26, 22, 26);
+        overlayContent.accept(panel);
+        overlay.add(panel).maxWidth(stage.getWidth() - 40).maxHeight(stage.getHeight() - 40);
+        stage.addActor(overlay);
+        overlay.getColor().a = 0;
+        overlay.addAction(Actions.fadeIn(0.12f));
+    }
+
+    void closeOverlay() {
+        if (overlay != null) {
+            overlay.remove();
+        }
+        overlay = null;
+        overlayContent = null;
+        overlayBack = null;
+    }
+
+    // --- small building blocks ---
+
+    Theme theme() {
+        return theme;
+    }
+
+    float width() {
+        return stage.getWidth();
+    }
+
+    float height() {
+        return stage.getHeight();
+    }
+
+    void scrollFocus(ScrollPane pane) {
+        stage.setScrollFocus(pane);
+    }
+
+    Label label(String text, BitmapFont font, Color color) {
+        return new Label(text, theme.label(font, color));
+    }
+
+    Label wrapped(String text, BitmapFont font, Color color) {
+        Label l = label(text, font, color);
+        l.setWrap(true);
+        return l;
+    }
+
+    Label shortened(String text, BitmapFont font, Color color) {
+        Label l = label(text, font, color);
+        l.setEllipsis(true);
+        return l;
+    }
+
+    TextButton button(String text, TextButton.TextButtonStyle style, Runnable action) {
+        TextButton b = new TextButton(text, style);
+        b.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                action.run();
+            }
+        });
+        return b;
+    }
+
+    /** Top line of an inner screen: back, title, and room for more on the right. */
+    Table header(Table to, String title) {
+        Table line = new Table();
+        line.add(button("< Orqaga", theme.quiet, this::home)).padRight(14);
+        line.add(label(title, theme.title, Theme.TEXT)).left();
+        line.add().growX();
+        to.add(line).growX().padBottom(12).row();
+        return line;
+    }
+
+    ScrollPane scroll(Table list) {
+        ScrollPane pane = new ScrollPane(list, theme.scroll);
+        pane.setFadeScrollBars(false);
+        pane.setScrollingDisabled(true, false);
+        pane.setOverscroll(false, false);
+        pane.addListener(new InputListener() {
+            @Override
+            public void enter(InputEvent event, float x, float y, int pointer, Actor from) {
+                scrollFocus(pane);
+            }
+        });
+        return pane;
+    }
+
+    /** A short message at the bottom that goes away by itself. */
+    void say(String text, Color color) {
+        if (toast != null) {
+            toast.remove();
+        }
+        Label l = label(text, theme.body, color);
+        Label.LabelStyle style = new Label.LabelStyle(l.getStyle());
+        style.background = theme.chip;
+        l.setStyle(style);
+        l.setWrap(true);
+        l.setAlignment(Align.center);
+        l.setTouchable(Touchable.disabled);
+        float w = Math.min(width() - 60, l.getStyle().font.getData().getGlyph('n').xadvance * l.getStyle().font.getScaleX() * text.length() + 60);
+        l.setWidth(w);
+        l.setHeight(l.getPrefHeight());
+        l.setPosition((width() - w) / 2, 48);
+        l.getColor().a = 0;
+        l.addAction(Actions.sequence(Actions.fadeIn(0.15f), Actions.delay(4.5f), Actions.fadeOut(0.5f), Actions.removeActor()));
+        stage.addActor(l);
+        toast = l;
+    }
+
+    void fail(String message) {
+        Dialogs.message(this, "Bo'lmadi", message);
+    }
+
+    // --- games ---
+
+    void started(GameSession session) {
+        games.add(session);
+        say("Minecraft " + session.game() + " ochilmoqda, oynasi birozdan keyin chiqadi.", Theme.GOOD);
+    }
+
+    private void watchGames(float dt) {
+        watch += dt;
+        if (watch < 1) {
+            return;
+        }
+        watch = 0;
+        for (Iterator<GameSession> it = games.iterator(); it.hasNext(); ) {
+            GameSession g = it.next();
+            if (!g.running()) {
+                it.remove();
+                if (g.problem() != null) {
+                    Dialogs.crashed(this, g);
+                } else if (overlay == null) {
+                    // Worlds may have changed while playing.
+                    open(view);
+                }
+            }
+        }
+    }
+
+    /** Dresses the figure in the signed-in player's own skin. */
+    void wearSkin() {
+        Account a = launcher.accounts().current();
+        if (a == null) {
+            scene.avatar.dress(DefaultSkin.draw(), false);
+        } else if (a.skinUrl() != null) {
+            jobs.run(() -> Http.getBytes(a.skinUrl()), bytes -> {
+                try {
+                    scene.avatar.dress(new Pixmap(bytes, 0, bytes.length), a.slim());
+                } catch (RuntimeException e) {
+                    Gdx.app.error("visudo", "skin", e);
+                }
+            }, message -> { });
+        }
+    }
+
+    public void filesDropped(String[] files) {
+        List<Path> paths = new ArrayList<>();
+        for (String f : files) {
+            paths.add(Path.of(f));
+        }
+        Gdx.app.postRunnable(() -> view.filesDropped(paths));
+    }
+
+    // --- frame ---
+
+    @Override
+    public void resize(int width, int height) {
+        if (width == 0 || height == 0) {
+            return;
+        }
+        float wanted = Math.max(0.6f, Math.min(width / 1080f, height / 640f));
+        wanted = Math.round(wanted * 20) / 20f;
+        boolean restyle = theme == null || wanted != scale;
+        if (restyle) {
+            if (theme != null) {
+                clearStage();
+                theme.dispose();
+            }
+            scale = wanted;
+            theme = new Theme(scale);
+            viewport.setUnitsPerPixel(1 / scale);
+        }
+        viewport.update(width, height, true);
+        rebuild();
+    }
+
+    @Override
+    public void render() {
+        float dt = Math.min(0.1f, Gdx.graphics.getDeltaTime());
+        int w = Gdx.graphics.getWidth();
+        int h = Gdx.graphics.getHeight();
+        if (w == 0 || h == 0) {
+            return;
+        }
+        scene.update(dt, Gdx.input.getX() * 2f / w - 1, 1 - Gdx.input.getY() * 2f / h);
+        scene.render(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        watchGames(dt);
+        stage.act(dt);
+        stage.draw();
+    }
+
+    @Override
+    public void dispose() {
+        stage.dispose();
+        scene.dispose();
+        theme.dispose();
+    }
+}
