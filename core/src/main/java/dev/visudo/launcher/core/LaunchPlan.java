@@ -30,7 +30,7 @@ final class LaunchPlan {
         }
     }
 
-    private static final Pattern VARIABLE = Pattern.compile("\\$\\{([A-Za-z_]+)}");
+    private static final Pattern VARIABLE = Pattern.compile("\\$\\{([A-Za-z_]+)\\}");
     /** The memory limit is the player's setting, so the file's own limits are left out. */
     private static final Set<String> MEMORY_FLAGS = Set.of("-XX:MaxRAMPercentage", "-XX:ErgoHeapSizeLimit");
 
@@ -46,20 +46,8 @@ final class LaunchPlan {
     static List<String> command(Installer.Installed game, Account account, Target target, Path gameDir, int memoryMb, Os os) {
         JsonObject json = game.json();
         JsonObject arguments = Json.obj(json, "arguments");
-        boolean quick = quickPlay(json);
-        Set<String> features = new HashSet<>();
+        Set<String> features = Set.of();
         Map<String, String> vars = variables(game, account, gameDir);
-        if (account == null) {
-            features.add("is_demo_user");
-        }
-        if (quick && target.world() != null) {
-            features.add("is_quick_play_singleplayer");
-            vars.put("quickPlaySingleplayer", target.world());
-        }
-        if (quick && target.server() != null) {
-            features.add("is_quick_play_multiplayer");
-            vars.put("quickPlayMultiplayer", target.server());
-        }
 
         List<String> out = new ArrayList<>();
         out.add(game.java().toString());
@@ -87,7 +75,30 @@ final class LaunchPlan {
             }
         }
         out.add(Json.str(json, "mainClass", "net.minecraft.client.main.Main"));
+        out.addAll(arguments(game, account, target, gameDir, os));
+        return out;
+    }
 
+    /** The part of the command line that is for the game itself and not for Java. */
+    static List<String> arguments(Installer.Installed game, Account account, Target target, Path gameDir, Os os) {
+        JsonObject json = game.json();
+        JsonObject arguments = Json.obj(json, "arguments");
+        boolean quick = quickPlay(json);
+        Set<String> features = new HashSet<>();
+        Map<String, String> vars = variables(game, account, gameDir);
+        if (account == null) {
+            features.add("is_demo_user");
+        }
+        if (quick && target.world() != null) {
+            features.add("is_quick_play_singleplayer");
+            vars.put("quickPlaySingleplayer", target.world());
+        }
+        if (quick && target.server() != null) {
+            features.add("is_quick_play_multiplayer");
+            vars.put("quickPlayMultiplayer", target.server());
+        }
+
+        List<String> out = new ArrayList<>();
         if (json.has("minecraftArguments") && !arguments.has("game")) {
             for (String part : Json.str(json, "minecraftArguments", "").split(" ")) {
                 out.add(fill(part, vars));
@@ -154,7 +165,8 @@ final class LaunchPlan {
 
     static String fill(String text, Map<String, String> vars) {
         Matcher m = VARIABLE.matcher(text);
-        StringBuilder out = new StringBuilder();
+        // Android 13 and older know only the StringBuffer form.
+        StringBuffer out = new StringBuffer();
         while (m.find()) {
             m.appendReplacement(out, Matcher.quoteReplacement(vars.getOrDefault(m.group(1), m.group())));
         }

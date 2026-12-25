@@ -138,6 +138,17 @@ public final class Http {
         throw last;
     }
 
+    /** Size of a file on the internet, or 0 when the server does not tell. */
+    static long size(String url) throws IOException {
+        HttpURLConnection c = open(url);
+        c.setRequestMethod("HEAD");
+        try {
+            return c.getResponseCode() == HttpURLConnection.HTTP_OK ? Math.max(0, c.getContentLengthLong()) : 0;
+        } finally {
+            c.disconnect();
+        }
+    }
+
     static String sha1(Path file) throws IOException {
         MessageDigest digest = sha1();
         try (InputStream in = Files.newInputStream(file)) {

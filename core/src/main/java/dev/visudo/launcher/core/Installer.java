@@ -21,18 +21,21 @@ final class Installer {
     private static final String LIBRARIES = "https://libraries.minecraft.net/";
 
     /** A version that is ready to start. */
-    record Installed(String game, JsonObject json, List<Path> classpath, Path natives, Path assets, Path gameAssets,
+    record Installed(String game, JsonObject json, Path jar, List<Path> classpath, Path natives, Path assets, Path gameAssets,
                      Path logConfig, Path java) {
     }
 
     private final Path root;
     private final Os os;
     private final Versions versions;
+    private final Engine engine;
 
-    Installer(Path root, Os os, Versions versions) {
+    /** @param engine what runs the game on a phone, or null on a computer */
+    Installer(Path root, Os os, Versions versions, Engine engine) {
         this.root = root;
         this.os = os;
         this.versions = versions;
+        this.engine = engine;
     }
 
     /** @param ownJava the player's own Java, or null to use the one Mojang ships for this version */
@@ -44,12 +47,22 @@ final class Installer {
         JsonObject json = versions.json(game, versionsDir);
         JavaRuntimes runtimes = new JavaRuntimes(root.resolve("java"), os);
         Path java = ownJava;
-        if (java == null) {
+        if (engine != null) {
+            java = null;
+            if (loader.hasInstaller()) {
+                throw new LauncherException(loader.title() + " telefonda hali ishlamaydi. Fabric yoki Quilt ni tanlang.");
+            }
+            engineJava(javaVersion(json), progress);
+        } else if (java == null) {
             String component = Json.str(Json.obj(json, "javaVersion"), "component", "jre-legacy");
             java = runtimes.ensure(component, progress);
         }
         if (loader != Loader.NONE) {
             json = Versions.merge(json, Loaders.profile(loader, game, instance.loaderVersion(), root, java, runtimes, progress));
+        }
+
+        if (engine != null) {
+            EngineLibraries.adapt(json);
         }
 
         List<Downloads.Item> files = new ArrayList<>();
@@ -58,7 +71,7 @@ final class Installer {
         List<Path> nativeJars = new ArrayList<>();
         for (JsonElement e : Json.arr(json, "libraries")) {
             JsonObject lib = e.getAsJsonObject();
-            if (Rules.allow(lib, os, Set.of())) {
+            if (Rules.allow(lib, os, Set.of()) && (engine == null || !EngineLibraries.builtIn(lib))) {
                 addLibrary(lib, files, classpath, nativeLibraries, nativeJars);
             }
         }
@@ -75,7 +88,10 @@ final class Installer {
         }
         Downloads.run("Minecraft " + game + " yuklanmoqda", files, progress);
 
-        classpath.add(loader.hasInstaller() ? ownCopy(jar, Json.str(json, "id", game), versionsDir) : jar);
+        if (loader.hasInstaller()) {
+            jar = ownCopy(jar, Json.str(json, "id", game), versionsDir);
+        }
+        classpath.add(jar);
 
         Path gameAssets = assets(json, instance.dir(), progress);
         Path natives = root.resolve("natives").resolve(game);
@@ -84,7 +100,29 @@ final class Installer {
         }
         Files.createDirectories(natives);
 
-        return new Installed(game, json, List.copyOf(classpath), natives, root.resolve("assets"), gameAssets, logConfig, java);
+        return new Installed(game, json, jar, List.copyOf(classpath), natives, root.resolve("assets"), gameAssets, logConfig, java);
+    }
+
+    /** The Java version a version of the game asks for. */
+    static int javaVersion(JsonObject json) {
+        return (int) Json.num(Json.obj(json, "javaVersion"), "majorVersion", 8);
+    }
+
+    private void engineJava(int needed, Progress progress) throws IOException, LauncherException {
+        String url = engine.missingJava(needed);
+        if (url == null) {
+            return;
+        }
+        Path archive = root.resolve("cache/java-" + needed + ".tar.xz");
+        try {
+            progress.stage("Java tayyorlanmoqda");
+            Downloads.run("Java yuklanmoqda", List.of(new Downloads.Item(url, archive, "", Http.size(url))), progress);
+            progress.check();
+            progress.stage("Java ochilmoqda");
+            engine.installJava(needed, archive);
+        } finally {
+            Files.deleteIfExists(archive);
+        }
     }
 
     /**

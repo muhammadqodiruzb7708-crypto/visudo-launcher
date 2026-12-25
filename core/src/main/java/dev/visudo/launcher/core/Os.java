@@ -19,7 +19,7 @@ public record Os(String name, String arch, String version) {
         return s.contains("mac") || s.contains("darwin") ? "osx" : "linux";
     }
 
-    static String archOf(String raw) {
+    public static String archOf(String raw) {
         String s = raw.toLowerCase(Locale.ROOT);
         if (s.equals("aarch64") || s.equals("arm64")) {
             return "arm64";

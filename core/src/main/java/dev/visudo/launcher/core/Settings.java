@@ -12,11 +12,17 @@ public final class Settings {
     /** Own Java program; empty = the one Mojang ships for the version. */
     public String javaPath = "";
     public boolean snapshots;
+    /** Only on phones. */
+    public Renderer renderer = Renderer.AUTO;
     /** Version of the big "play" button; empty = the newest release. */
     public String playVersion = "";
 
     static Settings load(Path file) {
-        return Json.load(file, Settings.class, new Settings());
+        Settings s = Json.load(file, Settings.class, new Settings());
+        if (s.renderer == null) {
+            s.renderer = Renderer.AUTO;
+        }
+        return s;
     }
 
     void save(Path file) throws IOException {

@@ -20,8 +20,8 @@ public enum Loader {
         return title;
     }
 
-    /** True for the two that come with their own installation program. */
-    boolean hasInstaller() {
+    /** True for the two that come with their own installation program, which only a computer can run. */
+    public boolean hasInstaller() {
         return this == NEOFORGE || this == FORGE;
     }
 

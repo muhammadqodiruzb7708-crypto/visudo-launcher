@@ -1,10 +1,17 @@
 package dev.visudo.launcher.core;
 
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Pattern;
 
 /** Turns the usual reasons of a crash into one sentence the player can act on. */
 final class CrashAdvice {
+    private static final int TAIL = 256 * 1024;
+
     private record Rule(Pattern pattern, String advice) {
     }
 
@@ -30,6 +37,27 @@ final class CrashAdvice {
 
     private static Rule rule(String regex, String advice) {
         return new Rule(Pattern.compile(regex), advice);
+    }
+
+    static String of(Path log) {
+        try {
+            return of(tail(log));
+        } catch (IOException e) {
+            return of("");
+        }
+    }
+
+    private static String tail(Path log) throws IOException {
+        if (!Files.exists(log)) {
+            return "";
+        }
+        try (RandomAccessFile f = new RandomAccessFile(log.toFile(), "r")) {
+            long from = Math.max(0, f.length() - TAIL);
+            byte[] data = new byte[(int) (f.length() - from)];
+            f.seek(from);
+            f.readFully(data);
+            return new String(data, StandardCharsets.UTF_8);
+        }
     }
 
     static String of(String log) {

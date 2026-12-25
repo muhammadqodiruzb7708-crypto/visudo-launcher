@@ -31,7 +31,7 @@ class LaunchPlanTest {
 
     private static List<String> command(String json, Account account, LaunchPlan.Target target, Os os) throws IOException {
         Path root = Path.of("root");
-        Installer.Installed i = new Installer.Installed("X", Json.object(json), List.of(Path.of("a.jar")), root.resolve("n"),
+        Installer.Installed i = new Installer.Installed("X", Json.object(json), Path.of("a.jar"), List.of(Path.of("a.jar")), root.resolve("n"),
                 root.resolve("assets"), root.resolve("assets"), null, Path.of("java"));
         return LaunchPlan.command(i, account, target, root.resolve("game"), 2048, os);
     }
@@ -109,5 +109,19 @@ class LaunchPlanTest {
         assertTrue(CrashAdvice.of("Incompatible mods found!").contains("Modlar"));
         assertTrue(CrashAdvice.of("at org.lwjgl.opengl.LinuxDisplay.getAvailableDisplayModes(LinuxDisplay.java:951)").contains("xrandr"));
         assertTrue(CrashAdvice.of("").contains("jurnal"));
+    }
+
+    @Test
+    void thePhoneEngineGetsItsOwnLibraries() throws Exception {
+        JsonObject version = Json.object("""
+                {"libraries":[{"name":"org.lwjgl:lwjgl:3.3.3"},{"name":"net.java.dev.jna:jna:5.9.0"},
+                 {"name":"net.java.dev.jna:jna:5.17.0"},{"name":"com.github.oshi:oshi-core:6.2.2"},
+                 {"name":"org.ow2.asm:asm-all:4.1"},{"name":"com.mojang:brigadier:1.0.18"}]}""");
+        EngineLibraries.adapt(version);
+        List<String> names = Json.arr(version, "libraries").asList().stream()
+                .map(e -> Json.str(e.getAsJsonObject(), "name", "")).toList();
+        assertEquals(List.of("org.lwjgl:lwjgl:3.3.3", "net.java.dev.jna:jna:5.13.0", "net.java.dev.jna:jna:5.17.0",
+                "com.github.oshi:oshi-core:6.3.0", "org.ow2.asm:asm-all:5.0.4", "com.mojang:brigadier:1.0.18"), names);
+        assertTrue(EngineLibraries.builtIn(Json.arr(version, "libraries").get(0).getAsJsonObject()));
     }
 }

@@ -9,7 +9,7 @@ public final class SmokeMain {
 
     public static void main(String[] args) throws Exception {
         Path root = Path.of(args[1]);
-        Launcher launcher = new Launcher(root, root.resolve("official"), Os.CURRENT);
+        Launcher launcher = new Launcher(root, root.resolve("official"), Os.CURRENT, null);
         String version = args[0].equals("latest") ? launcher.versions().latestRelease() : args[0];
         Progress progress = new Progress();
         Thread watch = new Thread(() -> {
@@ -32,6 +32,9 @@ public final class SmokeMain {
         long start = System.currentTimeMillis();
         GameSession session = launcher.play(version, progress);
         System.out.println("started " + version + " after " + (System.currentTimeMillis() - start) + " ms, log " + session.log());
-        System.out.println("exit code " + session.exitCode() + ", advice: " + session.problem());
+        while (session.running()) {
+            Thread.sleep(500);
+        }
+        System.out.println("ended, advice: " + session.problem());
     }
 }

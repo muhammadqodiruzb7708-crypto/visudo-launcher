@@ -1,9 +1,12 @@
 package dev.visudo.launcher.core;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -18,6 +21,7 @@ public final class Launcher {
     private final Path root;
     private final Path official;
     private final Os os;
+    private final Engine engine;
     private final Settings settings;
     private final Accounts accounts;
     private final Servers servers;
@@ -27,22 +31,24 @@ public final class Launcher {
     private Protocols protocols;
 
     public Launcher() {
-        this(Os.CURRENT.defaultRoot(), Os.CURRENT.officialMinecraft(), Os.CURRENT);
+        this(Os.CURRENT.defaultRoot(), Os.CURRENT.officialMinecraft(), Os.CURRENT, null);
     }
 
-    public Launcher(Path root, Path official, Os os) {
+    /** @param engine what runs the game on a phone, or null on a computer */
+    public Launcher(Path root, Path official, Os os, Engine engine) {
         this.root = root.toAbsolutePath();
         this.official = official;
         this.os = os;
+        this.engine = engine;
         this.settings = Settings.load(this.root.resolve("settings.json"));
         this.accounts = new Accounts(this.root.resolve("account.json"), BuildInfo.MICROSOFT_CLIENT_ID);
         this.servers = new Servers(this.root.resolve("servers.json"));
         this.instances = new Instances(this.root.resolve("instances"));
     }
 
-    /** False on phones: the game itself does not run there yet. Lists, servers and downloads work. */
-    public boolean canPlay() {
-        return !os.name().equals("android");
+    /** Mod loaders that work here. */
+    public List<Loader> loaders() {
+        return Arrays.stream(Loader.values()).filter(l -> engine == null || !l.hasInstaller()).toList();
     }
 
     public Path root() {
@@ -85,7 +91,10 @@ public final class Launcher {
     }
 
     public String playVersion() throws IOException {
-        return settings.playVersion.isEmpty() ? versions().latestRelease() : settings.playVersion;
+        if (!settings.playVersion.isEmpty()) {
+            return settings.playVersion;
+        }
+        return engine == null ? versions().latestRelease() : engine.newest();
     }
 
     // --- worlds ---
@@ -182,13 +191,13 @@ public final class Launcher {
         if (ownJava != null && !Files.isRegularFile(ownJava)) {
             throw new LauncherException("Sozlamalardagi Java topilmadi: " + ownJava);
         }
-        return new Installer(root, os, versions()).install(instance, ownJava, progress);
+        return new Installer(root, os, versions(), engine).install(instance, ownJava, progress);
     }
 
     private GameSession start(Instances.Instance instance, Account account, LaunchPlan.Target target, Progress progress)
             throws IOException, LauncherException {
-        if (!canPlay()) {
-            throw new LauncherException("Telefonda o'yin hali ishga tushmaydi.");
+        if (engine != null && sessionRunning()) {
+            throw new LauncherException("Avval ochiq turgan o'yindan chiqing.");
         }
         Installer.Installed ready = prepare(instance, progress);
         if (account == null && instance.loader() != Loader.NONE && ready.json().has("minecraftArguments")) {
@@ -197,12 +206,35 @@ public final class Launcher {
         }
         progress.check();
         progress.stage("Minecraft " + instance.game() + " ochilmoqda");
-        List<String> command = LaunchPlan.command(ready, account, target, instance.dir(), settings.effectiveMemory(), os);
-        GameSession session = GameSession.start(instance.game(), command, instance.dir());
+        GameSession session;
+        if (engine == null) {
+            List<String> command = LaunchPlan.command(ready, account, target, instance.dir(), settings.effectiveMemory(), os);
+            session = ProcessSession.start(instance.game(), command, instance.dir());
+        } else {
+            List<String> arguments = LaunchPlan.arguments(ready, account, target, instance.dir(), os);
+            session = engine.start(new Engine.Start(instance.game(), ready.json().toString(), ready.jar(), ready.logConfig(),
+                    instance.dir(), Installer.javaVersion(ready.json()), settings.memoryMb,
+                    renderer(instance.game()), arguments));
+        }
         synchronized (sessions) {
             sessions.add(session);
         }
         return session;
+    }
+
+    /** 26.2 and later need more of OpenGL than a translation to the phone's own graphics can give, so they go through Vulkan. */
+    private Renderer renderer(String game) throws IOException {
+        if (settings.renderer != Renderer.AUTO) {
+            return settings.renderer;
+        }
+        return versions().compare(game, "26.1.2") > 0 ? Renderer.ZINK : Renderer.MOBILE_GLUES;
+    }
+
+    private boolean sessionRunning() {
+        synchronized (sessions) {
+            sessions.removeIf(s -> !s.running());
+            return !sessions.isEmpty();
+        }
     }
 
     public boolean running(String version) {
@@ -238,6 +270,15 @@ public final class Launcher {
     public List<Modrinth.Installed> install(Modrinth.Kind kind, Modrinth.Project project, String version, Progress progress)
             throws IOException, LauncherException {
         return Modrinth.install(kind, project.id(), project.title(), instanceFor(kind, version, Loader.FABRIC, progress), progress);
+    }
+
+    /** Copies a file that another app hands over, so that it can be added afterwards. The name is not trusted. */
+    public Path receive(String name, InputStream in) throws IOException {
+        Path dir = root.resolve("cache/received");
+        Files.createDirectories(dir);
+        Path target = FileTools.inside(dir, FileTools.fileName(name));
+        Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        return target;
     }
 
     /** Adds a mod, resource pack or shader file downloaded from any other site. */
