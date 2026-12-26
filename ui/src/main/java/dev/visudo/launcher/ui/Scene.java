@@ -9,29 +9,34 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.VertexAttribute;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Disposable;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Random;
 
-/** The living background: the courtyard, the player's figure and a sky that follows the clock on the wall. */
+/** The living background: a hill above a lake, the player and Patrick on their bench, and a sky that follows the clock on the wall. */
 final class Scene implements Disposable {
-    /** Where the camera goes for each screen; it glides from one to the next. */
+    /** Where the camera goes for each screen, and what it looks at; it glides from one to the next. */
     enum Shot {
-        HOME(-2.0f, 1.35f, 5.5f, -1.45f, 1.62f),
-        WORLDS(0.4f, 2.2f, -5.0f, -0.4f, 6.6f),
-        SERVERS(-6.5f, 2.2f, 1.5f, 1.4f, 14.0f),
-        CONTENT(0.6f, 2.1f, 3.0f, 4.6f, 1.5f),
-        SETTINGS(4.8f, 1.8f, 6.0f, -5.0f, 2.6f);
+        HOME(-1.50f, 1.72f, 5.0f, -1.30f, 1.66f, -2),
+        ACCOUNT(-1.45f, 1.45f, 5.3f, -1.25f, 1.25f, -2),
+        WORLDS(-2.0f, 3.4f, 2.5f, 1.5f, 4.6f, -30),
+        SERVERS(1.6f, 1.5f, -5.2f, -3f, 0.6f, -37),
+        CONTENT(-4.5f, 2.6f, 4.5f, 6.5f, 5.0f, -8),
+        SETTINGS(5.0f, 2.2f, 2.0f, -9f, 4.2f, -12);
 
         final Vector3 eye;
-        final float aimX;
-        final float aimY;
+        final Vector3 aim;
 
-        Shot(float x, float y, float z, float aimX, float aimY) {
+        Shot(float x, float y, float z, float aimX, float aimY, float aimZ) {
             this.eye = new Vector3(x, y, z);
-            this.aimX = aimX;
-            this.aimY = aimY;
+            this.aim = new Vector3(aimX, aimY, aimZ);
+        }
+
+        boolean figure() {
+            return this == HOME || this == ACCOUNT;
         }
     }
 
@@ -76,8 +81,8 @@ final class Scene implements Disposable {
             }
             void main() {
                 vec3 d = normalize(v_ray);
-                float up = clamp(d.y, 0.0, 1.0);
-                vec3 c = mix(u_horizon, u_zenith, pow(up, 0.55));
+                float up = clamp(abs(d.y), 0.0, 1.0);
+                vec3 c = mix(u_horizon, u_zenith, pow(up, 0.62));
                 vec2 cell = vec2(atan(d.x, -d.z) * 60.0, d.y * 62.0);
                 vec2 id = floor(cell);
                 vec2 at = fract(cell) - 0.5;
@@ -85,7 +90,7 @@ final class Scene implements Disposable {
                 float size = 0.07 + 0.10 * hash(id + 7.0);
                 float star = step(0.965, r) * step(max(abs(at.x), abs(at.y)), size);
                 star *= 0.65 + 0.35 * sin(u_time * 1.7 + r * 900.0);
-                c += u_stars * star * smoothstep(0.02, 0.35, up) * vec3(0.95, 0.95, 1.0);
+                c += u_stars * star * smoothstep(0.02, 0.35, d.y) * vec3(0.95, 0.95, 1.0);
                 vec3 side = normalize(cross(u_disc, vec3(0.0, 1.0, 0.0)));
                 vec3 top = cross(side, u_disc);
                 float ahead = dot(d, u_disc);
@@ -104,9 +109,11 @@ final class Scene implements Disposable {
             varying vec2 v_uv;
             varying vec2 v_light;
             varying float v_far;
+            varying float v_y;
             void main() {
                 v_uv = a_texCoord0;
                 v_light = a_light;
+                v_y = a_position.y;
                 v_far = length(a_position - u_eye);
                 gl_Position = u_camera * vec4(a_position, 1.0);
             }
@@ -122,14 +129,19 @@ final class Scene implements Disposable {
             varying vec2 v_uv;
             varying vec2 v_light;
             varying float v_far;
+            varying float v_y;
             uniform sampler2D u_texture;
             uniform vec3 u_day;
             uniform vec3 u_lamp;
             uniform vec3 u_fog;
+            // From where to where the air gets thicker, how thick at most, and how much more of it lies above the water.
+            uniform vec4 u_haze;
             void main() {
                 vec3 t = texture2D(u_texture, v_uv).rgb;
                 vec3 c = t * (u_day * v_light.x + u_lamp * v_light.y);
-                c = mix(c, u_fog, smoothstep(30.0, 72.0, v_far) * 0.92);
+                float air = smoothstep(u_haze.x, u_haze.y, v_far) * u_haze.z;
+                air = max(air, u_haze.w * (1.0 - smoothstep(-4.0, 20.0, v_y)));
+                c = mix(c, u_fog, air);
                 gl_FragColor = vec4(c, 1.0);
             }
             """;
@@ -198,7 +210,55 @@ final class Scene implements Disposable {
             }
             """;
 
+    private static final String WATER_VERTEX = """
+            attribute vec3 a_position;
+            uniform mat4 u_camera;
+            varying vec3 v_at;
+            void main() {
+                v_at = a_position;
+                gl_Position = u_camera * vec4(a_position, 1.0);
+            }
+            """;
+    private static final String WATER_FRAGMENT = """
+            #ifdef GL_ES
+            precision highp float;
+            #endif
+            varying vec3 v_at;
+            uniform vec3 u_eye;
+            uniform vec3 u_near;
+            uniform vec3 u_horizon;
+            uniform vec3 u_day;
+            uniform float u_time;
+            float hash(vec2 p) {
+                vec3 q = fract(vec3(p.xyx) * 0.1031);
+                q += dot(q, q.yzx + 33.33);
+                return fract((q.x + q.y) * q.z);
+            }
+            void main() {
+                vec3 to = v_at - u_eye;
+                float far = length(to);
+                // Looking steeply down one sees the water, flat across it one sees the mirror.
+                float mirror = clamp(1.0 - abs(to.y) / far * 2.6, 0.0, 1.0);
+                vec3 c = mix(u_near, u_horizon, mirror * 0.55);
+                float a = mix(0.90, 0.36, mirror);
+                // Short strokes of light that wander: whole blocks, like everything else here.
+                vec2 cell = floor(vec2(v_at.x * 1.1 + sin(u_time * 0.25 + v_at.z * 0.2) * 0.8, v_at.z * 2.6 + u_time * 0.35));
+                float r = hash(vec2(floor(cell.x / 3.0), cell.y));
+                float glint = step(0.90, r) * (0.5 + 0.5 * sin(u_time * 1.4 + r * 400.0)) * smoothstep(95.0, 12.0, far);
+                c += u_day * glint * 0.30;
+                gl_FragColor = vec4(c, clamp(a + glint * 0.35, 0.0, 1.0));
+            }
+            """;
+
     private static final int SPARKS = 26;
+    private static final int PETALS = 84;
+    private static final int HEARTS = 7;
+    private static final int BILLBOARDS = SPARKS + PETALS + HEARTS;
+    /** Where the two friends sit on the bench. */
+    private static final float PLAYER_X = 0.36f;
+    private static final float RABBIT_X = -0.42f;
+    private static final float HEART_SECONDS = 1.9f;
+    private static final float BENCH_PIXEL = 0.055f;
 
     final Avatar avatar = new Avatar();
     private final PerspectiveCamera camera = new PerspectiveCamera(46, 1, 1);
@@ -209,24 +269,47 @@ final class Scene implements Disposable {
     private final Texture atlas = Blocks.atlas();
     private final Texture clouds = cloudPicture();
     private final Texture blob = shadowPicture();
-    private final Texture white = whitePicture();
-    private final List<Mesh> courtyard = Courtyard.build();
+    private final Texture sprites = spritePicture();
+    private final Texture boards = boardPicture();
+    private final ShaderProgram water = compile(WATER_VERTEX, WATER_FRAGMENT);
+    private final Patrick patrick = new Patrick();
+    private final Boxes bench = new Boxes.Builder(128, 32)
+            .box(-24, 6.4f, -5, 48, 2, 10, 0, 0, 0).box(-21, 0, -3.5f, 3, 7, 7, 0, 14, 0).box(18, 0, -3.5f, 3, 7, 7, 0, 14, 0)
+            .at(0, 0, 0);
+    private final Mesh plants = plants();
+    private final List<Mesh> land = Landscape.land();
+    private final List<Mesh> mountain = Landscape.mountain();
+    private final Mesh lake = new Mesh(true, 4, 0, VertexAttribute.Position());
     private final Mesh fullScreen = new Mesh(true, 4, 0, VertexAttribute.Position());
     private final Mesh quad = new Mesh(false, 4, 0, VertexAttribute.Position(), VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked());
-    private final Mesh sparks = new Mesh(false, SPARKS * 6, 0, VertexAttribute.Position(), VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked());
-    private final float[] sparkData = new float[SPARKS * 6 * 9];
+    private final Mesh billboards = new Mesh(false, BILLBOARDS * 6, 0, VertexAttribute.Position(), VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked());
+    private final float[] boardData = new float[BILLBOARDS * 6 * 9];
+    private int boardSize;
+    private final float[] heartAge = new float[HEARTS];
+    private float nextHeart = 1.5f;
+    private final Matrix4 mirror = new Matrix4();
+    private final Matrix4 still = new Matrix4();
+    private final Matrix4 tmpMatrix = new Matrix4();
     private final Vector3 eye = new Vector3(Shot.HOME.eye);
-    private final Vector3 aim = new Vector3(Shot.HOME.aimX, Shot.HOME.aimY, -2);
+    private final Vector3 aim = new Vector3(Shot.HOME.aim);
     private final Vector3 tmp = new Vector3();
     private final float[] now = new float[11];
     private final float fixedHour;
     private Shot shot = Shot.HOME;
     private float time;
+    private float pointerX;
+    private float pointerY;
+    private float quiet = 10;
+    /** The mirror in the lake costs a second look at everything; slow phones go without it. */
+    private boolean mirrored = true;
 
     /** @param fixedHour an hour to stay at (for pictures), or a negative number to follow the clock */
     Scene(float fixedHour) {
         this.fixedHour = fixedHour;
         fullScreen.setVertices(new float[] {-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0});
+        float y = Landscape.WATER;
+        lake.setVertices(new float[] {-400, y, 0, 400, y, 0, 400, y, -420, -400, y, -420});
+        java.util.Arrays.fill(heartAge, HEART_SECONDS);
         aimCamera(16, 9);
     }
 
@@ -234,33 +317,90 @@ final class Scene implements Disposable {
         shot = next;
     }
 
-    /** Glides the camera and moves the figure. Pointer coordinates run from -1 to 1. */
-    void update(float dt, float pointerX, float pointerY) {
-        time += dt;
-        float ease = 1 - (float) Math.exp(-3.2f * dt);
-        eye.lerp(tmp.set(shot.eye).add(pointerX * 0.16f, pointerY * 0.07f, 0), ease);
-        aim.lerp(tmp.set(shot.aimX, shot.aimY, shot == Shot.SERVERS || shot == Shot.WORLDS ? -27 : -2), ease);
-        // Turn the figure's head to the pointer: project the head to the screen and compare.
-        tmp.set(0, 1.7f, 0);
-        camera.project(tmp, 0, 0, 2, 2);
-        avatar.update(dt, (pointerX - (tmp.x - 1)) * 1.1f, (pointerY - (tmp.y - 1)) * 1.1f);
+    void mirrored(boolean on) {
+        mirrored = on;
     }
 
-    /** True when the point of the screen (-1..1) is on the figure. */
-    boolean touchesFigure(float x, float y) {
-        if (shot != Shot.HOME) {
-            return false;
+    boolean mirrored() {
+        return mirrored;
+    }
+
+    /** Glides the camera and moves the figures. Pointer coordinates run from -1 to 1. */
+    void update(float dt, float x, float y) {
+        time += dt;
+        quiet = Math.abs(x - pointerX) + Math.abs(y - pointerY) > 0.004f ? 0 : quiet + dt;
+        pointerX = x;
+        pointerY = y;
+        float ease = 1 - (float) Math.exp(-3.0f * dt);
+        eye.lerp(tmp.set(shot.eye).add(x * 0.16f, y * 0.07f, 0), ease);
+        aim.lerp(shot.aim, ease);
+        // Turn the heads to the pointer: project them to the screen and compare.
+        camera.project(tmp.set(PLAYER_X, 1.35f, 0), 0, 0, 2, 2);
+        float calm = MathUtils.clamp(quiet - 2.5f, 0, 1);
+        avatar.update(dt, (x - (tmp.x - 1)) * 1.1f, (y - (tmp.y - 1)) * 1.1f, calm, shot == Shot.ACCOUNT);
+        camera.project(tmp.set(RABBIT_X, 1.0f, 0), 0, 0, 2, 2);
+        patrick.update(dt, avatar.petting(), (x - (tmp.x - 1)) * (1 - calm));
+        for (int i = 0; i < HEARTS; i++) {
+            heartAge[i] += dt;
         }
-        Vector3 feet = camera.project(new Vector3(0, 0, 0), 0, 0, 2, 2).sub(1, 1, 0);
-        Vector3 top = camera.project(new Vector3(0, 2, 0), 0, 0, 2, 2).sub(1, 1, 0);
-        float half = (top.y - feet.y) * 0.3f * camera.viewportHeight / camera.viewportWidth;
-        return y > feet.y && y < top.y && Math.abs(x - feet.x) < half;
+        nextHeart -= dt;
+        if (nextHeart <= 0 && avatar.petting() > 0.8f) {
+            heart();
+            nextHeart = 3.2f;
+        }
+    }
+
+    private void heart() {
+        for (int i = 0; i < HEARTS; i++) {
+            if (heartAge[i] >= HEART_SECONDS) {
+                heartAge[i] = 0;
+                return;
+            }
+        }
+    }
+
+    /** Somebody tapped the picture at this point (-1..1). */
+    void tap(float x, float y) {
+        if (!shot.figure()) {
+            return;
+        }
+        if (hit(x, y, RABBIT_X, Avatar.SEAT, Avatar.SEAT + patrick.top(), 0.42f)) {
+            patrick.hop();
+            for (int i = 0; i < 4; i++) {
+                if (heartAge[i] >= HEART_SECONDS) {
+                    heartAge[i] = -0.12f * i;
+                }
+            }
+        } else if (hit(x, y, PLAYER_X, 0, avatar.top(), 0.27f)) {
+            avatar.wave();
+        }
+    }
+
+    private boolean hit(float x, float y, float at, float low, float high, float wide) {
+        camera.project(tmp.set(at, low, avatar.forward()), 0, 0, 2, 2);
+        float bottom = tmp.y - 1;
+        camera.project(tmp.set(at, high, avatar.forward()), 0, 0, 2, 2);
+        float top = tmp.y - 1;
+        float half = (top - bottom) / (high - low) * wide * camera.viewportHeight / camera.viewportWidth;
+        return y > bottom && y < top && Math.abs(x - (tmp.x - 1)) < half;
+    }
+
+    /** Puts the place for a name, 0..1 from the lower left, into the vector; z is how clearly it may be seen. */
+    void nameOf(boolean rabbit, Vector3 out) {
+        if (rabbit) {
+            out.set(RABBIT_X, Avatar.SEAT + patrick.top() + 0.10f, 0);
+        } else {
+            out.set(PLAYER_X, avatar.top() + 0.15f, avatar.forward());
+        }
+        camera.project(out, 0, 0, 1, 1);
+        out.z = MathUtils.clamp(1.6f - Math.abs(eye.x - shot.eye.x) * 1.5f - Math.abs(eye.z - shot.eye.z), 0, 1) * (shot.figure() ? 1 : 0);
     }
 
     void render(int width, int height) {
         paintSky(hour());
         aimCamera(width, height);
         GL20 gl = Gdx.gl;
+        gl.glDepthMask(true);
         gl.glClear(GL20.GL_DEPTH_BUFFER_BIT | GL20.GL_COLOR_BUFFER_BIT);
         gl.glDisable(GL20.GL_BLEND);
         gl.glDisable(GL20.GL_DEPTH_TEST);
@@ -269,34 +409,73 @@ final class Scene implements Disposable {
         drawClouds();
 
         gl.glEnable(GL20.GL_DEPTH_TEST);
-        gl.glDepthMask(true);
         gl.glDepthFunc(GL20.GL_LEQUAL);
-        gl.glEnable(GL20.GL_CULL_FACE);
-        gl.glCullFace(GL20.GL_BACK);
-        gl.glDisable(GL20.GL_BLEND);
         float flicker = now[10] * (1 + 0.035f * MathUtils.sin(time * 7.3f) + 0.03f * MathUtils.sin(time * 11.9f + 1));
-        atlas.bind(0);
-        block.bind();
-        block.setUniformi("u_texture", 0);
-        block.setUniformMatrix("u_camera", camera.combined);
-        block.setUniformf("u_eye", camera.position);
-        block.setUniformf("u_day", now[6], now[7], now[8]);
-        block.setUniformf("u_lamp", 1.30f * flicker, 0.80f * flicker, 0.38f * flicker);
-        block.setUniformf("u_fog", now[3], now[4], now[5]);
-        for (Mesh m : courtyard) {
-            m.render(block, GL20.GL_TRIANGLES);
+        gl.glEnable(GL20.GL_CULL_FACE);
+        if (mirrored) {
+            // The same world upside down below the surface; the water is then laid over it.
+            mirror.setToTranslation(0, 2 * Landscape.WATER, 0).scale(1, -1, 1);
+            gl.glCullFace(GL20.GL_FRONT);
+            drawBlocks(tmpMatrix.set(camera.combined).mul(mirror), flicker);
+            gl.glCullFace(GL20.GL_BACK);
+            gl.glClear(GL20.GL_DEPTH_BUFFER_BIT);
         }
-        drawShadow();
+        drawWater();
+        gl.glCullFace(GL20.GL_BACK);
+        drawBlocks(camera.combined, flicker);
+        drawShadows();
 
         gl.glDisable(GL20.GL_CULL_FACE);
         figure.bind();
         figure.setUniformMatrix("u_camera", camera.combined);
         figure.setUniformf("u_day", now[6], now[7], now[8]);
         figure.setUniformf("u_lamp", 0.85f * flicker, 0.55f * flicker, 0.28f * flicker);
-        avatar.render(figure, 0, 0, 0, -16);
-        drawSparks();
+        figure.setUniformi("u_texture", 0);
+        boards.bind(0);
+        bench.draw(figure, still.idt().scale(BENCH_PIXEL, BENCH_PIXEL, BENCH_PIXEL), tmpMatrix, 0, 0, 0);
+        avatar.render(figure, PLAYER_X, 0, 0);
+        patrick.render(figure, RABBIT_X, Avatar.SEAT, -0.02f, 14);
+        sprites.bind(0);
+        figure.setUniformMatrix("u_model", still.idt());
+        plants.render(figure, GL20.GL_TRIANGLES);
+        drawAir();
         gl.glDisable(GL20.GL_DEPTH_TEST);
         gl.glDepthMask(true);
+    }
+
+    private void drawBlocks(Matrix4 view, float flicker) {
+        atlas.bind(0);
+        block.bind();
+        block.setUniformi("u_texture", 0);
+        block.setUniformMatrix("u_camera", view);
+        block.setUniformf("u_eye", camera.position);
+        block.setUniformf("u_day", now[6], now[7], now[8]);
+        block.setUniformf("u_lamp", 1.30f * flicker, 0.80f * flicker, 0.38f * flicker);
+        block.setUniformf("u_fog", now[3], now[4], now[5]);
+        block.setUniformf("u_haze", 0, 1, 0.16f, 0.62f);
+        for (Mesh m : mountain) {
+            m.render(block, GL20.GL_TRIANGLES);
+        }
+        block.setUniformf("u_haze", 30, 120, 0.55f, 0);
+        for (Mesh m : land) {
+            m.render(block, GL20.GL_TRIANGLES);
+        }
+    }
+
+    private void drawWater() {
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        Gdx.gl.glDisable(GL20.GL_CULL_FACE);
+        water.bind();
+        water.setUniformMatrix("u_camera", camera.combined);
+        water.setUniformf("u_eye", camera.position);
+        water.setUniformf("u_near", now[6] * 0.16f + now[0] * 0.25f, now[7] * 0.34f + now[1] * 0.25f, now[8] * 0.42f + now[2] * 0.25f);
+        water.setUniformf("u_horizon", now[3], now[4], now[5]);
+        water.setUniformf("u_day", now[6], now[7], now[8]);
+        water.setUniformf("u_time", time % 1000);
+        lake.render(water, GL20.GL_TRIANGLE_FAN);
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+        Gdx.gl.glEnable(GL20.GL_CULL_FACE);
     }
 
     private void aimCamera(int width, int height) {
@@ -306,7 +485,7 @@ final class Scene implements Disposable {
         float aspect = (float) width / height;
         camera.fieldOfView = aspect >= 1.6f ? 46 : Math.min(74, 46 * (float) Math.pow(1.6f / aspect, 0.8));
         camera.near = 0.1f;
-        camera.far = 140;
+        camera.far = 420;
         camera.position.set(eye);
         camera.up.set(0, 1, 0);
         camera.direction.set(aim).sub(eye).nor();
@@ -370,18 +549,20 @@ final class Scene implements Disposable {
         flatQuad(clouds);
     }
 
-    private void drawShadow() {
-        float r = 0.62f;
-        float y = 0.012f;
-        quad.setVertices(new float[] {
-            -r, y, r, 0, 1, 0, 0, 0, 0.55f,
-            r, y, r, 1, 1, 0, 0, 0, 0.55f,
-            r, y, -r, 1, 0, 0, 0, 0, 0.55f,
-            -r, y, -r, 0, 0, 0, 0, 0, 0.55f,
-        });
+    private void drawShadows() {
         Gdx.gl.glDepthMask(false);
-        flatQuad(blob);
+        shadow(PLAYER_X * 0.3f, 0.012f, avatar.forward() * 0.6f, 1.75f, 0.75f, 0.50f);
         Gdx.gl.glDepthMask(true);
+    }
+
+    private void shadow(float x, float y, float z, float wide, float deep, float dark) {
+        quad.setVertices(new float[] {
+            x - wide, y, z + deep, 0, 1, 0, 0, 0, dark,
+            x + wide, y, z + deep, 1, 1, 0, 0, 0, dark,
+            x + wide, y, z - deep, 1, 0, 0, 0, 0, dark,
+            x - wide, y, z - deep, 0, 0, 0, 0, 0, dark,
+        });
+        flatQuad(blob);
     }
 
     private void flatQuad(Texture texture) {
@@ -395,45 +576,131 @@ final class Scene implements Disposable {
         Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
-    /** Small lights that drift through the yard after dark. */
-    private void drawSparks() {
-        float strength = MathUtils.clamp((now[10] - 0.5f) * 2, 0, 1);
-        if (strength <= 0) {
-            return;
-        }
-        int n = 0;
-        for (int i = 0; i < SPARKS; i++) {
+    /** Everything small that floats: petals in the wind, hearts above Patrick, and fireflies after dark. */
+    private void drawAir() {
+        boardSize = 0;
+        for (int i = 0; i < PETALS; i++) {
             float a = i * 2.399f;
-            float x = MathUtils.sin(a) * (2 + i % 9) + MathUtils.sin(time * 0.31f + a) * 0.8f;
-            float y = 0.5f + (i * 0.37f) % 2.6f + MathUtils.sin(time * 0.53f + a * 2) * 0.35f;
-            float z = -1.5f - (i * 1.7f) % 13 + MathUtils.cos(time * 0.27f + a) * 0.8f;
-            float s = 0.022f;
-            float light = strength * Math.max(0, MathUtils.sin(time * 1.3f + a * 3)) * 0.9f;
-            Vector3 right = tmp.set(camera.direction).crs(camera.up).nor().scl(s);
-            float[][] corners = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
-            for (float[] c : corners) {
-                sparkData[n++] = x + right.x * c[0];
-                sparkData[n++] = y + s * c[1];
-                sparkData[n++] = z + right.z * c[0];
-                sparkData[n++] = 0.5f;
-                sparkData[n++] = 0.5f;
-                sparkData[n++] = 1f;
-                sparkData[n++] = 0.83f;
-                sparkData[n++] = 0.42f;
-                sparkData[n++] = light;
+            float speed = 0.34f + i % 7 * 0.05f;
+            float fall = (time * speed + i * 1.37f) % 9.5f;
+            float x = -13 + (i * 3.17f) % 24 + fall * 0.62f + MathUtils.sin(time * 0.9f + a) * 0.45f;
+            float z = 2.4f - (i * 1.93f) % 17 + MathUtils.cos(time * 0.6f + a) * 0.35f;
+            float y = 8.2f - fall;
+            float ground = z > -6 ? 0.03f : -4;
+            float shown = MathUtils.clamp(Math.min(fall, y - ground) * 2, 0, 1);
+            // A petal turns over while it falls: seen from the side it is only a line.
+            float flat = 0.35f + 0.65f * Math.abs(MathUtils.sin(time * (1.3f + i % 5 * 0.2f) + a));
+            float light = 0.35f + 0.65f * now[7];
+            billboard(x, y, z, 0.052f + i % 3 * 0.012f, flat, time * 0.8f + a, i % 2, light, light * 0.97f, light, shown);
+        }
+        for (int i = 0; i < HEARTS; i++) {
+            float age = heartAge[i] / HEART_SECONDS;
+            if (age > 0 && age < 1) {
+                float sway = MathUtils.sin(age * 7 + i * 2) * 0.07f;
+                billboard(RABBIT_X - 0.16f + i * 0.09f + sway, Avatar.SEAT + patrick.top() * 0.8f + age * 0.75f, 0.22f,
+                        0.055f + 0.02f * MathUtils.sin(Math.min(1, age * 5) * MathUtils.PI / 2), 1, sway, 2, 1, 1, 1, Math.min(1, (1 - age) * 2.5f));
             }
         }
-        sparks.setVertices(sparkData, 0, n);
+        flushBillboards(false);
+        float strength = MathUtils.clamp((now[10] - 0.5f) * 2, 0, 1);
+        for (int i = 0; i < SPARKS && strength > 0; i++) {
+            float a = i * 2.399f;
+            float x = MathUtils.sin(a) * (2 + i % 9) + MathUtils.sin(time * 0.31f + a) * 0.8f;
+            float y = 0.4f + (i * 0.37f) % 2.6f + MathUtils.sin(time * 0.53f + a * 2) * 0.35f;
+            float z = -0.8f - (i * 0.9f) % 8 + MathUtils.cos(time * 0.27f + a) * 0.8f;
+            billboard(x, y, z, 0.022f, 1, 0, 3, 1, 0.83f, 0.42f, strength * Math.max(0, MathUtils.sin(time * 1.3f + a * 3)) * 0.9f);
+        }
+        flushBillboards(true);
+    }
+
+    /** @param sprite 0 and 1 petals, 2 heart, 3 plain */
+    private void billboard(float x, float y, float z, float size, float flat, float turn, int sprite, float r, float g, float b, float alpha) {
+        if (alpha <= 0) {
+            return;
+        }
+        float cos = MathUtils.cos(turn) * size;
+        float sin = MathUtils.sin(turn) * size;
+        Vector3 right = tmp.set(camera.direction).crs(camera.up).nor();
+        for (int i = 0; i < 6; i++) {
+            int c = i < 3 ? i : i == 3 ? 0 : i - 2;
+            float u = c == 1 || c == 2 ? 1 : 0;
+            float v = c >= 2 ? 1 : 0;
+            float dx = (u * 2 - 1);
+            float dy = (v * 2 - 1) * flat;
+            float along = dx * cos - dy * sin;
+            float up = dx * sin + dy * cos;
+            boardData[boardSize++] = x + right.x * along;
+            boardData[boardSize++] = y + up;
+            boardData[boardSize++] = z + right.z * along;
+            boardData[boardSize++] = (sprite + (sprite == 3 ? 0.5f : u)) / 8f;
+            boardData[boardSize++] = sprite == 3 ? 0.25f : (1 - v) / 2f;
+            boardData[boardSize++] = r;
+            boardData[boardSize++] = g;
+            boardData[boardSize++] = b;
+            boardData[boardSize++] = alpha;
+        }
+    }
+
+    private void flushBillboards(boolean glowing) {
+        if (boardSize == 0) {
+            return;
+        }
+        billboards.setVertices(boardData, 0, boardSize);
+        boardSize = 0;
         Gdx.gl.glEnable(GL20.GL_BLEND);
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, glowing ? GL20.GL_ONE : GL20.GL_ONE_MINUS_SRC_ALPHA);
         Gdx.gl.glDepthMask(false);
-        white.bind(0);
+        sprites.bind(0);
         flat.bind();
         flat.setUniformi("u_texture", 0);
         flat.setUniformMatrix("u_camera", camera.combined);
-        sparks.render(flat, GL20.GL_TRIANGLES);
+        billboards.render(flat, GL20.GL_TRIANGLES);
         Gdx.gl.glDepthMask(true);
         Gdx.gl.glDisable(GL20.GL_BLEND);
+    }
+
+    /** Grass and small flowers on the hill: two crossed pictures each. */
+    private static Mesh plants() {
+        Random r = new Random(11);
+        int count = 230;
+        float[] v = new float[count * 2 * 6 * 8];
+        int n = 0;
+        for (int i = 0; i < count; ) {
+            float x = -13 + r.nextFloat() * 26;
+            float z = -9 + r.nextFloat() * 11.5f;
+            int bx = Math.round(x);
+            int bz = Math.round(z);
+            boolean bench = Math.abs(x) < 1.7f && z > -0.8f && z < 1.4f;
+            boolean path = Math.abs(x + 1.5f) < 1.8f && z < -1;
+            if (bench || path || Landscape.height(bx, bz) < -3) {
+                continue;
+            }
+            float y = Landscape.height(bx, bz);
+            int sprite = r.nextInt(5) == 0 ? 6 + r.nextInt(2) : 4 + r.nextInt(2);
+            float size = 0.24f + r.nextFloat() * 0.16f;
+            float turn = r.nextFloat() * MathUtils.PI;
+            for (int cross = 0; cross < 2; cross++) {
+                float dx = MathUtils.cos(turn + cross * MathUtils.HALF_PI) * size;
+                float dz = MathUtils.sin(turn + cross * MathUtils.HALF_PI) * size;
+                for (int k = 0; k < 6; k++) {
+                    int c = k < 3 ? k : k == 3 ? 0 : k - 2;
+                    float u = c == 1 || c == 2 ? 1 : 0;
+                    float up = c >= 2 ? 1 : 0;
+                    v[n++] = x + dx * (u * 2 - 1);
+                    v[n++] = y + up * size * 2;
+                    v[n++] = z + dz * (u * 2 - 1);
+                    v[n++] = 0;
+                    v[n++] = 1;
+                    v[n++] = 0;
+                    v[n++] = (sprite - 4 + (u > 0 ? 0.999f : 0.001f)) / 4f;
+                    v[n++] = 1 - up * 0.499f;
+                }
+            }
+            i++;
+        }
+        Mesh m = new Mesh(true, n / 8, 0, VertexAttribute.Position(), VertexAttribute.Normal(), VertexAttribute.TexCoords(0));
+        m.setVertices(v);
+        return m;
     }
 
     private static ShaderProgram compile(String vertex, String fragment) {
@@ -471,9 +738,66 @@ final class Scene implements Disposable {
         return texture(p, Texture.TextureWrap.ClampToEdge, Texture.TextureFilter.Linear);
     }
 
-    private static Texture whitePicture() {
-        Pixmap p = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        p.drawPixel(0, 0, 0xffffffff);
+    /** Small pictures: petals, a heart and a dot in the upper half, plants in the lower one. */
+    private static Texture spritePicture() {
+        Pixmap p = new Pixmap(64, 32, Pixmap.Format.RGBA8888);
+        p.setBlending(Pixmap.Blending.None);
+        // Eight columns of 8 in the upper half, stretched over 16 rows.
+        String[] petal = {"........", "..aab...", ".aaabb..", ".aaaabb.", "..aaabb.", "...aab..", "........", "........"};
+        String[] heart = {"........", ".hh.hh..", "hwhhhhh.", "hhhhhhh.", ".hhhhh..", "..hhh...", "...h....", "........"};
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 8; x++) {
+                char a = petal[y / 2].charAt(x);
+                p.drawPixel(x, y, a == 'a' ? 0xffd9e6ff : a == 'b' ? 0xf5a9c6ff : 0xffffff00);
+                p.drawPixel(8 + x, y, a == 'a' ? 0xf9bfd4ff : a == 'b' ? 0xe88fb2ff : 0xffffff00);
+                char h = heart[y / 2].charAt(x);
+                p.drawPixel(16 + x, y, h == 'h' ? 0xf0476cff : h == 'w' ? 0xffc2cfff : 0xf0476c00);
+                p.drawPixel(24 + x, y, 0xffffffff);
+            }
+        }
+        String[][] plants = {
+            {"................", "................", "................", "................", "................", "................", "...........g....",
+             "....g.....gg....", "....gg....g..g..", ".g..dg...gg.gg..", ".gg..gg..gd.gd..", "..gd.dg.gg.gg...", "..dg..gggd.gd...", "...gg.dgg.gg.g..",
+             "...dgg.gggd.gg..", "....dgggdgggd..."},
+            {"................", "................", "................", "................", "................", "................", "................",
+             "................", "................", ".....g....g.....", ".g...gg..gg..g..", ".gg...g..g..gg..", "..gg.dgggd.gg...", "...dg.gggg.gd...",
+             "...ggg.dgd.gg...", "....dgggggggd..."},
+            {"................", "................", "................", "................", "................", ".....w..........", "....www...w.....",
+             ".....y...www....", "....www...y.....", ".....g...www....", ".....g....g.....", "..g..gg...g.g...", "..gg..g..gg.g...", "...gd.gg.gdgg...",
+             "...dgg.gggggd...", "....dgggdggd...."},
+            {"................", "................", "................", "................", "................", "................", "..........v.....",
+             "...v.....vvv....", "..vvv.....v.....", "...v......g.....", "...g..v...g.....", "...g.vvv.gg.....", "...gg.v..g......", "....g.g.gg.g....",
+             "....dgggggd.....", ".....dgggd......"},
+        };
+        for (int i = 0; i < 4; i++) {
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    int color = switch (plants[i][y].charAt(x)) {
+                        case 'g' -> 0x6aae45ff;
+                        case 'd' -> 0x4c8534ff;
+                        case 'w' -> 0xfdf6f9ff;
+                        case 'y' -> 0xf6c945ff;
+                        case 'v' -> 0xb48be0ff;
+                        default -> 0;
+                    };
+                    p.drawPixel(i * 16 + x, 16 + y, color);
+                }
+            }
+        }
+        return texture(p, Texture.TextureWrap.ClampToEdge, Texture.TextureFilter.Nearest);
+    }
+
+    /** Wood of the bench: long boards, darker at the joints. */
+    private static Texture boardPicture() {
+        Pixmap p = new Pixmap(128, 32, Pixmap.Format.RGBA8888);
+        Random r = new Random(3);
+        for (int y = 0; y < 32; y++) {
+            float row = 0.92f + r.nextFloat() * 0.14f;
+            for (int x = 0; x < 128; x++) {
+                boolean joint = y < 12 ? y % 5 == 4 : x % 7 == 6;
+                p.drawPixel(x, y, Blocks.shade(joint ? 0x7a4f31ff : 0xb5794aff, row * (0.96f + r.nextFloat() * 0.08f)));
+            }
+        }
         return texture(p, Texture.TextureWrap.ClampToEdge, Texture.TextureFilter.Nearest);
     }
 
@@ -487,10 +811,11 @@ final class Scene implements Disposable {
 
     @Override
     public void dispose() {
-        avatar.dispose();
-        for (Disposable d : new Disposable[] {sky, block, figure, flat, atlas, clouds, blob, white, fullScreen, quad, sparks}) {
+        for (Disposable d : new Disposable[] {avatar, patrick, bench, sky, block, figure, flat, water, atlas, clouds, blob, sprites, boards,
+                fullScreen, quad, lake, plants, billboards}) {
             d.dispose();
         }
-        courtyard.forEach(Mesh::dispose);
+        land.forEach(Mesh::dispose);
+        mountain.forEach(Mesh::dispose);
     }
 }

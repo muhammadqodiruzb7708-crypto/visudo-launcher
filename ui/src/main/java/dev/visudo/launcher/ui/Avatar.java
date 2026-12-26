@@ -1,37 +1,37 @@
 package dev.visudo.launcher.ui;
 
-import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.VertexAttribute;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Disposable;
-import com.badlogic.gdx.utils.FloatArray;
 
 /** The player's figure: six boxes with a second layer, dressed in a skin of the usual 64x64 layout. */
 final class Avatar implements Disposable {
-    private static final float PIXEL = 1.875f / 32f;
+    static final float PIXEL = 1.875f / 32f;
+    /** Height of the bench the figure sits on. */
+    static final float SEAT = 0.46f;
     private static final float WAVE_SECONDS = 1.9f;
 
-    private record Part(Mesh mesh, float x, float y) {
-    }
-
     private Texture skin;
-    private Part head;
-    private Part body;
-    private Part rightArm;
-    private Part leftArm;
-    private Part rightLeg;
-    private Part leftLeg;
+    private Boxes head;
+    private Boxes body;
+    private Boxes rightArm;
+    private Boxes leftArm;
+    private Boxes rightLeg;
+    private Boxes leftLeg;
     private final Matrix4 base = new Matrix4();
-    private final Matrix4 local = new Matrix4();
+    private final Matrix4 tmp = new Matrix4();
     private float time;
     private float yaw;
     private float pitch;
+    private float turn;
     private float wave = WAVE_SECONDS;
+    /** 1 sitting on the bench, 0 standing in front of it. */
+    private float sitting = 1;
+    /** How far the hand is on its way along the rabbit's back, 0..1. */
+    private float stroke;
 
     Avatar() {
         dress(DefaultSkin.draw(), false);
@@ -54,12 +54,17 @@ final class Avatar implements Disposable {
         skin.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         p.dispose();
         int arm = slim ? 3 : 4;
-        head = part(0, 24, -4, 0, -4, 8, 8, 8, 0, 0, 32, 0);
-        body = part(0, 24, -4, -12, -2, 8, 12, 4, 16, 16, 16, 32);
-        rightArm = part(-5, 22, slim ? -2 : -3, -10, -2, arm, 12, 4, 40, 16, 40, 32);
-        leftArm = part(5, 22, -1, -10, -2, arm, 12, 4, 32, 48, 48, 48);
-        rightLeg = part(-2, 12, -2, -12, -2, 4, 12, 4, 0, 16, 0, 32);
-        leftLeg = part(2, 12, -2, -12, -2, 4, 12, 4, 16, 48, 0, 48);
+        head = limb(0, 24, -4, 0, -4, 8, 8, 8, 0, 0, 32, 0);
+        body = limb(0, 24, -4, -12, -2, 8, 12, 4, 16, 16, 16, 32);
+        rightArm = limb(-5, 22, slim ? -2 : -3, -10, -2, arm, 12, 4, 40, 16, 40, 32);
+        leftArm = limb(5, 22, -1, -10, -2, arm, 12, 4, 32, 48, 48, 48);
+        rightLeg = limb(-2, 12, -2, -12, -2, 4, 12, 4, 0, 16, 0, 32);
+        leftLeg = limb(2, 12, -2, -12, -2, 4, 12, 4, 16, 48, 0, 48);
+    }
+
+    private static Boxes limb(float jointX, float jointY, float x, float y, float z, int w, int h, int d, int u, int v, int u2, int v2) {
+        return new Boxes.Builder(64, 64).box(x, y, z, w, h, d, u, v, 0)
+                .box(x, y, z, w, h, d, u2, v2, w == 8 && h == 8 ? 0.5f : 0.27f).at(jointX, jointY, 0);
     }
 
     void wave() {
@@ -68,94 +73,78 @@ final class Avatar implements Disposable {
         }
     }
 
-    /** @param lookX where the pointer is relative to the figure, -1 left .. 1 right
-     *  @param lookY -1 down .. 1 up */
-    void update(float dt, float lookX, float lookY) {
+    /**
+     * @param lookX where the pointer is relative to the figure, -1 left .. 1 right
+     * @param lookY -1 down .. 1 up
+     * @param calm 0 while somebody moves the pointer, up to 1 when nobody has for a while: then the rabbit is more interesting
+     * @param stand true to get up and show the whole skin
+     */
+    void update(float dt, float lookX, float lookY, float calm, boolean stand) {
         time += dt;
         wave += dt;
-        float ease = 1 - (float) Math.exp(-7 * dt);
-        yaw += (MathUtils.clamp(lookX, -1, 1) * 48 - yaw) * ease;
-        pitch += (MathUtils.clamp(-lookY, -1, 1) * 26 - pitch) * ease;
+        float ease = 1 - (float) Math.exp(-5 * dt);
+        sitting += ((stand ? 0 : 1) - sitting) * ease;
+        float rabbit = calm * sitting;
+        yaw += (MathUtils.lerp(MathUtils.clamp(lookX, -1, 1) * 46, -34, rabbit) - yaw) * ease;
+        pitch += (MathUtils.lerp(MathUtils.clamp(-lookY, -1, 1) * 24, 17, rabbit) - pitch) * ease;
+        turn += ((stand ? -14 + MathUtils.sin(time * 0.45f) * 26 : -7) - turn) * ease;
+        // Forward slowly with the fur, then back a little above it.
+        float phase = time * 0.42f % 1;
+        stroke = phase < 0.62f ? phase / 0.62f : 1 - (phase - 0.62f) / 0.38f;
+        stroke = stroke * stroke * (3 - 2 * stroke);
     }
 
-    void render(ShaderProgram shader, float x, float y, float z, float turn) {
+    /** 0..1: how hard the hand presses on the rabbit right now. */
+    float petting() {
+        float phase = time * 0.42f % 1;
+        return sitting * (phase < 0.62f ? MathUtils.sin(phase / 0.62f * MathUtils.PI) : 0);
+    }
+
+    /** Height of the top of the head, for the name above it. */
+    float top() {
+        return 32 * PIXEL + sitting * (SEAT - 12 * PIXEL);
+    }
+
+    float forward() {
+        return (1 - sitting) * 0.75f;
+    }
+
+    void render(ShaderProgram shader, float x, float y, float z) {
         skin.bind(0);
         shader.setUniformi("u_texture", 0);
         float breath = MathUtils.sin(time * 1.9f);
-        base.setToTranslation(x, y, z).rotate(0, 1, 0, turn + yaw * 0.25f).scale(PIXEL, PIXEL, PIXEL);
-        draw(shader, body, 0, 0, 0);
-        draw(shader, rightLeg, 0, 0, -0.5f);
-        draw(shader, leftLeg, 0, 0, 0.5f);
-        draw(shader, head, pitch + breath * 0.8f, yaw * 0.75f, 0);
+        float rest = sitting;
+        base.setToTranslation(x, y + rest * (SEAT - 10.2f * PIXEL), z + forward()).rotate(0, 1, 0, turn)
+                .rotate(0, 0, 1, 3.5f * rest).scale(PIXEL, PIXEL, PIXEL);
+        body.draw(shader, base, tmp, 0, 0, 0);
+        // Seen from the front, legs that point straight at the camera would vanish: they hang down a little.
+        float knee = -70 * rest;
+        float dangle = MathUtils.sin(time * 1.4f) * 3 * rest;
+        rightLeg.draw(shader, base, tmp, knee + dangle, 0, -0.5f - 6 * rest);
+        leftLeg.draw(shader, base, tmp, knee - dangle, 0, 0.5f + 6 * rest);
+        head.draw(shader, base, tmp, pitch + breath * 0.8f, yaw, 0);
+
         float swing = MathUtils.sin(time * 1.1f) * 2.2f;
-        draw(shader, leftArm, swing, 0, 3.5f + breath * 1.4f);
+        leftArm.draw(shader, base, tmp, swing * (1 - rest) - 32 * rest, 0, 3.5f + breath * 1.4f);
+        float k = 0;
         if (wave < WAVE_SECONDS) {
-            float k = MathUtils.clamp(Math.min(wave, WAVE_SECONDS - wave) * 4.5f, 0, 1);
+            k = MathUtils.clamp(Math.min(wave, WAVE_SECONDS - wave) * 4.5f, 0, 1);
             k = k * k * (3 - 2 * k);
-            draw(shader, rightArm, -swing * (1 - k), 0, -3.5f - k * (146 + MathUtils.sin(wave * 13) * 15));
-        } else {
-            draw(shader, rightArm, -swing, 0, -3.5f - breath * 1.4f);
         }
-    }
-
-    private void draw(ShaderProgram shader, Part part, float rx, float ry, float rz) {
-        local.set(base).translate(part.x(), part.y(), 0).rotate(0, 0, 1, rz).rotate(0, 1, 0, ry).rotate(1, 0, 0, rx);
-        shader.setUniformMatrix("u_model", local);
-        part.mesh().render(shader, GL20.GL_TRIANGLES);
-    }
-
-    private static Part part(float px, float py, float x, float y, float z, int w, int h, int d, int u, int v, int u2, int v2) {
-        FloatArray a = new FloatArray();
-        box(a, x, y, z, w, h, d, u, v, 0);
-        box(a, x, y, z, w, h, d, u2, v2, w == 8 && h == 8 ? 0.5f : 0.27f);
-        int vertices = a.size / 8;
-        short[] indices = new short[vertices / 4 * 6];
-        for (int q = 0, i = 0; q < vertices; q += 4) {
-            for (int k : new int[] {0, 1, 2, 2, 3, 0}) {
-                indices[i++] = (short) (q + k);
-            }
-        }
-        Mesh m = new Mesh(true, vertices, indices.length, VertexAttribute.Position(), VertexAttribute.Normal(), VertexAttribute.TexCoords(0));
-        m.setVertices(a.items, 0, a.size);
-        m.setIndices(indices);
-        return new Part(m, px, py);
-    }
-
-    private static void box(FloatArray a, float x, float y, float z, int w, int h, int d, int u, int v, float grow) {
-        float x1 = x - grow;
-        float y1 = y - grow;
-        float z1 = z - grow;
-        float x2 = x + w + grow;
-        float y2 = y + h + grow;
-        float z2 = z + d + grow;
-        // The figure faces +z; its right hand is at -x.
-        quad(a, 0, 0, 1, x1, y1, z2, x2, y1, z2, x2, y2, z2, x1, y2, z2, u + d, v + d, w, h);
-        quad(a, 0, 0, -1, x2, y1, z1, x1, y1, z1, x1, y2, z1, x2, y2, z1, u + d + w + d, v + d, w, h);
-        quad(a, -1, 0, 0, x1, y1, z1, x1, y1, z2, x1, y2, z2, x1, y2, z1, u, v + d, d, h);
-        quad(a, 1, 0, 0, x2, y1, z2, x2, y1, z1, x2, y2, z1, x2, y2, z2, u + d + w, v + d, d, h);
-        quad(a, 0, 1, 0, x1, y2, z2, x2, y2, z2, x2, y2, z1, x1, y2, z1, u + d, v, w, d);
-        quad(a, 0, -1, 0, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2, u + d + w, v, w, d);
-    }
-
-    private static void quad(FloatArray a, float nx, float ny, float nz, float ax, float ay, float az, float bx, float by, float bz,
-                             float cx, float cy, float cz, float dx, float dy, float dz, int u, int v, int w, int h) {
-        float e = 0.01f;
-        float u1 = (u + e) / 64f;
-        float u2 = (u + w - e) / 64f;
-        float v1 = (v + e) / 64f;
-        float v2 = (v + h - e) / 64f;
-        a.addAll(ax, ay, az, nx, ny, nz, u1, v2);
-        a.addAll(bx, by, bz, nx, ny, nz, u2, v2);
-        a.addAll(cx, cy, cz, nx, ny, nz, u2, v1);
-        a.addAll(dx, dy, dz, nx, ny, nz, u1, v1);
+        // The hand strokes from the rabbit's forehead to its back.
+        float lift = time * 0.42f % 1 >= 0.62f ? 7 : 0;
+        float petX = MathUtils.lerp(-24, 12, stroke) * rest;
+        float petZ = -(78 + lift + MathUtils.sin(stroke * MathUtils.PI) * 4) * rest;
+        rightArm.draw(shader, base, tmp, (petX - swing * (1 - rest)) * (1 - k), 0,
+                MathUtils.lerp(petZ - (3.5f + breath * 1.4f) * (1 - rest), -(149 + MathUtils.sin(wave * 13) * 15), k));
     }
 
     @Override
     public void dispose() {
         if (skin != null) {
             skin.dispose();
-            for (Part p : new Part[] {head, body, rightArm, leftArm, rightLeg, leftLeg}) {
-                p.mesh().dispose();
+            for (Boxes b : new Boxes[] {head, body, rightArm, leftArm, rightLeg, leftLeg}) {
+                b.dispose();
             }
             skin = null;
         }
