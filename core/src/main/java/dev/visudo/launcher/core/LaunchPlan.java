@@ -35,6 +35,8 @@ final class LaunchPlan {
     /** What Mojang's launcher gives to versions that do not bring settings of their own: short pauses instead of long ones. */
     private static final List<String> SMOOTH = List.of("-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:G1NewSizePercent=20",
             "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M", "-XX:+PerfDisableSharedMem");
+    /** Without it Java stops several times during the start only to make more room for the game's classes. */
+    private static final String ROOM = "-XX:MetaspaceSize=256m";
     /** The memory limit is the player's setting, so the file's own limits are left out. */
     private static final Set<String> MEMORY_FLAGS = Set.of("-XX:MaxRAMPercentage", "-XX:ErgoHeapSizeLimit");
 
@@ -59,6 +61,7 @@ final class LaunchPlan {
         List<String> out = new ArrayList<>();
         out.add(game.java().toString());
         out.add("-Xmx" + memoryMb + "M");
+        out.add(ROOM);
         for (String flag : expand(Json.arr(arguments, "default-user-jvm"), os, features, vars)) {
             if (!MEMORY_FLAGS.contains(flag.split("=", 2)[0])) {
                 out.add(flag);

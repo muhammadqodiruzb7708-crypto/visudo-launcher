@@ -77,6 +77,7 @@ final class HomeView extends View {
         top.add(app.iconButton(Icons.USER, nobody ? "Akkauntga kirish" : account != null ? account.name() : visudo.name(), t.chipButton,
                 () -> app.open(new AccountView(app)))).height(40);
         Settings settings = app.launcher.settings();
+        top.add(app.iconButton(Icons.LOOK, "", t.chipButton, () -> app.open(new LookView(app)))).size(44, 40).padLeft(8);
         top.add(app.iconButton(settings.sound > 0 ? Icons.SOUND : Icons.SILENCE, "", t.chipButton, () -> {
             settings.sound = settings.sound > 0 ? 0 : new Settings().sound;
             Dialogs.save(app);

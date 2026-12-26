@@ -3,6 +3,7 @@ package dev.visudo.launcher.ui;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import dev.visudo.launcher.core.Look;
 import java.util.Random;
 
 /** Block pictures of the menu scene. Drawn here pixel by pixel: nothing is taken from the game. */
@@ -24,6 +25,8 @@ final class Blocks {
     static final int SHINE_TILE = 10;
     static final int IRON_TILE = 11;
     static final int GEM_TILE = 12;
+    static final int LEAF_TILE = 13;
+    static final int CACTUS_TILE = 14;
 
     // Block kinds: {top, side, bottom}
     static final byte AIR = 0;
@@ -41,6 +44,8 @@ final class Blocks {
         {SHINE_TILE, SHINE_TILE, SHINE_TILE},
         {IRON_TILE, IRON_TILE, IRON_TILE},
         {GEM_TILE, GEM_TILE, GEM_TILE},
+        {LEAF_TILE, LEAF_TILE, LEAF_TILE},
+        {CACTUS_TILE, CACTUS_TILE, CACTUS_TILE},
     };
     static final byte GOLD = 1;
     static final byte DRY = 2;
@@ -54,6 +59,8 @@ final class Blocks {
     static final byte SHINE = 10;
     static final byte IRON = 11;
     static final byte GEM = 12;
+    static final byte LEAF = 13;
+    static final byte CACTUS = 14;
 
     /** Light of its own, 0 for ordinary blocks. */
     static float shine(byte block) {
@@ -63,16 +70,33 @@ final class Blocks {
     private Blocks() {
     }
 
-    static Texture atlas() {
+    /** @param ground its color is in the tiles that lie on top */
+    static Texture atlas(Look.Ground ground) {
+        int top = switch (ground) {
+            case HILLS -> 0x5fa83aff;
+            case FLAT -> 0x74a84aff;
+            case SNOW -> 0xe8eef6ff;
+            case SAND -> 0xdcbf86ff;
+            default -> 0xc9912fff;
+        };
+        int other = switch (ground) {
+            case HILLS -> 0x4f9434ff;
+            case FLAT -> 0x679c42ff;
+            case SNOW -> 0xd6e0edff;
+            case SAND -> 0xcfae74ff;
+            default -> 0xa56a2aff;
+        };
+        int earth = ground == Look.Ground.SAND ? 0xc6a56cff : 0x5a3626ff;
+        float rough = ground == Look.Ground.SNOW ? 0.03f : ground == Look.Ground.FIELD ? 0.16f : 0.10f;
         Pixmap p = new Pixmap(SIZE * COLUMNS, SIZE * COLUMNS, Pixmap.Format.RGBA8888);
         Random r = new Random(7);
-        noise(p, r, GOLD_TOP, 0xc9912fff, 0.16f);
-        noise(p, r, DRY_TOP, 0xa56a2aff, 0.16f);
-        noise(p, r, DIRT, 0x5a3626ff, 0.12f);
-        noise(p, r, GOLD_SIDE, 0x5a3626ff, 0.12f);
+        noise(p, r, GOLD_TOP, top, rough);
+        noise(p, r, DRY_TOP, other, rough);
+        noise(p, r, DIRT, earth, 0.12f);
+        noise(p, r, GOLD_SIDE, earth, 0.12f);
         for (int x = 0; x < SIZE; x++) {
-            for (int y = 0; y < 4 + r.nextInt(4); y++) {
-                dot(p, GOLD_SIDE, x, y, shade(0xb67c2aff, 0.9f + r.nextFloat() * 0.18f));
+            for (int y = 0; y < (ground == Look.Ground.HILLS ? 11 : ground == Look.Ground.SNOW ? 8 : 4) + r.nextInt(4); y++) {
+                dot(p, GOLD_SIDE, x, y, shade(ground == Look.Ground.FIELD ? 0xb67c2aff : other, 0.9f + r.nextFloat() * 0.18f));
             }
         }
         noise(p, r, STONE, 0x575862ff, 0.10f);
@@ -82,6 +106,8 @@ final class Blocks {
         noise(p, r, SHINE_TILE, 0xfff2d2ff, 0.02f);
         noise(p, r, IRON_TILE, 0x3a3440ff, 0.10f);
         noise(p, r, GEM_TILE, 0xffc233ff, 0.05f);
+        noise(p, r, LEAF_TILE, ground == Look.Ground.SNOW ? 0x35594aff : 0x3f7f2eff, 0.20f);
+        noise(p, r, CACTUS_TILE, 0x4c8a3fff, 0.12f);
         for (int y = 0; y < SIZE; y++) {
             float stripe = 0.86f + r.nextFloat() * 0.2f;
             for (int x = 0; x < SIZE; x++) {

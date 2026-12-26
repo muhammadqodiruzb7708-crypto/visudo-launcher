@@ -39,7 +39,7 @@ class LaunchPlanTest {
     @Test
     void opensAWorldOrAServerDirectly() throws Exception {
         List<String> world = command(NEW, ALI, LaunchPlan.Target.world("My $1 world", "My world"), WINDOWS);
-        assertEquals(List.of("java", "-Xmx2048M", "-XX:+UseStringDeduplication", "-Dwin", "-cp", "a.jar", "Main",
+        assertEquals(List.of("java", "-Xmx2048M", "-XX:MetaspaceSize=256m", "-XX:+UseStringDeduplication", "-Dwin", "-cp", "a.jar", "Main",
                 "--username", "Ali", "--quickPlaySingleplayer", "My $1 world"), world);
         List<String> server = command(NEW, ALI, LaunchPlan.Target.server("mc.uz", "MC"), LINUX);
         assertTrue(server.containsAll(List.of("--quickPlayMultiplayer", "mc.uz")));

@@ -138,7 +138,7 @@ final class Game {
         return m;
     }
 
-    private static Method findMethod(Class<?> c, String name, Class<?>... parameters) {
+    static Method findMethod(Class<?> c, String name, Class<?>... parameters) {
         for (Class<?> k = c; k != null; k = k.getSuperclass()) {
             for (Method m : k.getDeclaredMethods()) {
                 if (m.getName().equals(name) && java.util.Arrays.equals(m.getParameterTypes(), parameters)) {
