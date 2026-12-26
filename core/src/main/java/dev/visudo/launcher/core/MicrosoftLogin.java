@@ -109,7 +109,7 @@ public final class MicrosoftLogin {
         JsonObject game = Json.object(r.body());
         String token = Json.str(game, "access_token", "");
 
-        Http.Response p = Http.send("GET", "https://api.minecraftservices.com/minecraft/profile", null, null, token);
+        Http.Response p = Http.send("GET", "https://api.minecraftservices.com/minecraft/profile", null, (String) null, token);
         if (p.status() == 404) {
             throw new LauncherException("Bu akkauntda Minecraft: Java Edition yo'q yoki o'yinchi nomi hali tanlanmagan.");
         }

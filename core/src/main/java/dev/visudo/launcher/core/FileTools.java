@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermissions;
 
 /** File helpers. Names that come from the internet always go through {@link #inside} or {@link #fileName}. */
 final class FileTools {
@@ -34,6 +35,18 @@ final class FileTools {
             throw new IOException("bad file name: " + name);
         }
         return name;
+    }
+
+    /** Writes a file that only this user of the computer may read. */
+    static void writePrivate(Path file, String text) throws IOException {
+        Files.createDirectories(file.getParent());
+        Path part = file.resolveSibling(file.getFileName() + ".part");
+        Files.deleteIfExists(part);
+        if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            Files.createFile(part, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        }
+        Files.writeString(part, text);
+        Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
     }
 
     static void copyTree(Path from, Path to, Progress progress) throws IOException {

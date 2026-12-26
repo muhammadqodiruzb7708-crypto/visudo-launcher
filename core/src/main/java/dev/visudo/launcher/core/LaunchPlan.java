@@ -42,12 +42,15 @@ final class LaunchPlan {
         return Json.obj(json, "arguments").toString().contains("${quickPlaySingleplayer}");
     }
 
-    /** @param account the signed-in player, or null for the game's demo mode */
-    static List<String> command(Installer.Installed game, Account account, Target target, Path gameDir, int memoryMb, Os os) {
+    /**
+     * @param account the signed-in player, or null for the game's demo mode
+     * @param guest name of the player in the demo
+     */
+    static List<String> command(Installer.Installed game, Account account, String guest, Target target, Path gameDir, int memoryMb, Os os) {
         JsonObject json = game.json();
         JsonObject arguments = Json.obj(json, "arguments");
         Set<String> features = Set.of();
-        Map<String, String> vars = variables(game, account, gameDir);
+        Map<String, String> vars = variables(game, account, guest, gameDir);
 
         List<String> out = new ArrayList<>();
         out.add(game.java().toString());
@@ -75,17 +78,17 @@ final class LaunchPlan {
             }
         }
         out.add(Json.str(json, "mainClass", "net.minecraft.client.main.Main"));
-        out.addAll(arguments(game, account, target, gameDir, os));
+        out.addAll(arguments(game, account, guest, target, gameDir, os));
         return out;
     }
 
     /** The part of the command line that is for the game itself and not for Java. */
-    static List<String> arguments(Installer.Installed game, Account account, Target target, Path gameDir, Os os) {
+    static List<String> arguments(Installer.Installed game, Account account, String guest, Target target, Path gameDir, Os os) {
         JsonObject json = game.json();
         JsonObject arguments = Json.obj(json, "arguments");
         boolean quick = quickPlay(json);
         Set<String> features = new HashSet<>();
-        Map<String, String> vars = variables(game, account, gameDir);
+        Map<String, String> vars = variables(game, account, guest, gameDir);
         if (account == null) {
             features.add("is_demo_user");
         }
@@ -119,11 +122,11 @@ final class LaunchPlan {
         return out;
     }
 
-    private static Map<String, String> variables(Installer.Installed game, Account account, Path gameDir) {
+    private static Map<String, String> variables(Installer.Installed game, Account account, String guest, Path gameDir) {
         Map<String, String> v = new HashMap<>();
         String token = account == null ? "0" : account.minecraftToken();
         String uuid = account == null ? "00000000000000000000000000000000" : account.uuid();
-        v.put("auth_player_name", account == null ? "Player" : account.name());
+        v.put("auth_player_name", account == null ? guest : account.name());
         v.put("auth_uuid", uuid);
         v.put("auth_access_token", token);
         v.put("auth_session", "token:" + token + ":" + uuid);

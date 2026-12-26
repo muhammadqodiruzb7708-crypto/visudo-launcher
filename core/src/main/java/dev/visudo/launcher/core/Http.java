@@ -80,6 +80,10 @@ public final class Http {
     }
 
     static Response send(String method, String url, String contentType, String body, String bearer) throws IOException {
+        return send(method, url, contentType, body == null ? null : body.getBytes(StandardCharsets.UTF_8), bearer);
+    }
+
+    static Response send(String method, String url, String contentType, byte[] body, String bearer) throws IOException {
         HttpURLConnection c = open(url);
         c.setRequestMethod(method);
         c.setRequestProperty("Accept", "application/json");
@@ -90,7 +94,7 @@ public final class Http {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", contentType);
             try (OutputStream out = c.getOutputStream()) {
-                out.write(body.getBytes(StandardCharsets.UTF_8));
+                out.write(body);
             }
         }
         int status = c.getResponseCode();

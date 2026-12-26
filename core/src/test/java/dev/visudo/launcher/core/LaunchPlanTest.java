@@ -33,7 +33,7 @@ class LaunchPlanTest {
         Path root = Path.of("root");
         Installer.Installed i = new Installer.Installed("X", Json.object(json), Path.of("a.jar"), List.of(Path.of("a.jar")), root.resolve("n"),
                 root.resolve("assets"), root.resolve("assets"), null, Path.of("java"));
-        return LaunchPlan.command(i, account, target, root.resolve("game"), 2048, os);
+        return LaunchPlan.command(i, account, "Player", target, root.resolve("game"), 2048, os);
     }
 
     @Test
