@@ -14,11 +14,13 @@ import com.badlogic.gdx.utils.Disposable;
  * thin disc of hot gas is seen in front of the hole and, lifted by the pull, above and below it as well.
  */
 final class Sky implements Disposable {
-    private static final String VERTEX = """
+    static final String VERTEX = """
             attribute vec4 a_position;
             uniform mat4 u_back;
             varying vec3 v_ray;
+            varying vec2 v_screen;
             void main() {
+                v_screen = a_position.xy * 0.5 + 0.5;
                 vec4 far = u_back * vec4(a_position.xy, 1.0, 1.0);
                 vec4 near = u_back * vec4(a_position.xy, -1.0, 1.0);
                 v_ray = far.xyz / far.w - near.xyz / near.w;
@@ -199,6 +201,21 @@ final class Sky implements Disposable {
         wave = 0;
     }
 
+    /** Lets the wave run on. */
+    void roll(float time) {
+        wave = Math.min(WAVE_SECONDS, wave + Math.max(0, Math.min(0.1f, time - before)));
+        before = time;
+    }
+
+    float waveAt() {
+        return 0.6f + wave / WAVE_SECONDS * 13;
+    }
+
+    float waveStrength() {
+        float k = wave / WAVE_SECONDS;
+        return (1 - k) * (1 - k) * Math.min(1, wave * 6) * (wave < WAVE_SECONDS ? 1.6f : 0);
+    }
+
     /**
      * @param now zenith and horizon colors, then the strength of the stars at 9
      * @param time seconds; they may only start again after many hours, because everything would jump
@@ -206,9 +223,9 @@ final class Sky implements Disposable {
      * @param grown how many times larger than usual the hole is
      */
     void draw(Matrix4 back, float[] now, float time, float light, float grown) {
-        wave = Math.min(WAVE_SECONDS, wave + Math.max(0, Math.min(0.1f, time - before)));
-        before = time;
+        roll(time);
         float k = wave / WAVE_SECONDS;
+        float flash = 1 - Math.min(1, k * 3.5f);
         shader.bind();
         shader.setUniformMatrix("u_back", back);
         shader.setUniformf("u_zenith", now[0], now[1], now[2]);
@@ -216,8 +233,8 @@ final class Sky implements Disposable {
         shader.setUniformf("u_stars", now[9]);
         shader.setUniformf("u_time", time % 40000);
         shader.setUniformf("u_hole", HOLE);
-        shader.setUniformf("u_shape", RADIUS * grown, (float) Math.cos(SLANT), (float) Math.sin(SLANT), light);
-        shader.setUniformf("u_wave", 0.6f + k * 13, (1 - k) * (1 - k) * Math.min(1, wave * 6));
+        shader.setUniformf("u_shape", RADIUS * grown, (float) Math.cos(SLANT), (float) Math.sin(SLANT), light * (1 + flash * flash * 1.5f));
+        shader.setUniformf("u_wave", waveAt(), waveStrength());
         screen.render(shader, GL20.GL_TRIANGLE_FAN);
     }
 

@@ -92,7 +92,7 @@ final class SettingsView extends View {
         links.add(app.button("Ilova raqami", t.normal, () -> Dialogs.application(app))).height(42).left();
         links.add().growX();
 
-        Table skins = card(list, "Visudo skini o'yinda", "O'yinga CustomSkinLoader modi qo'yiladi; modsiz versiyaga Fabric ham qo'shiladi.");
+        Table skins = card(list, "Visudo skini o'yinda", "Skinni launcherning o'z qismi kiydiradi, internetsiz ham ishlaydi. Modsiz versiyaga Fabric qo'shiladi.");
         skins.add(toggle(s.skins, () -> {
             s.skins = !s.skins;
             Dialogs.save(app);
@@ -127,6 +127,17 @@ final class SettingsView extends View {
             })).height(40).left().padRight(6);
         }
         looks.add().growX();
+
+        Table far = card(list, "Uzoq ufq", "Olam 256 chunk'gacha ko'rinadi: uzoq yerlar kattaroq bloklar bilan yengil chiziladi (Distant Horizons modi). "
+                + (touch ? "Telefonda videokartaga bog'liq: ochilmasa yoki sekinlashsa, o'chiring." : "Videokarta kerak. Yangi olamda uzoq yerlar o'ynagan sari asta-sekin paydo bo'ladi."));
+        for (int chunks : app.launcher.horizons()) {
+            far.add(app.button(chunks == 0 ? "O'chiq" : Integer.toString(chunks), chunks == s.horizon ? t.primary : t.line, () -> {
+                s.horizon = chunks;
+                Dialogs.save(app);
+                app.rebuild();
+            })).height(40).minWidth(84).left().padRight(6);
+        }
+        far.add().growX();
 
         Table flight = card(list, "Olamga kirish animatsiyasi", "Kamera osmondan tushib, atrofingizda aylanadi va ko'zingizga kiradi. Yursangiz, darrov to'xtaydi. "
                 + "Fabric yoki Quilt bor versiyalarda ishlaydi.");
