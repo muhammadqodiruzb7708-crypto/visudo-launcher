@@ -1,5 +1,6 @@
 package dev.visudo.launcher.core;
 
+import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,6 +14,7 @@ public final class Arrival {
 
     private static final Pattern SPAWN = Pattern.compile("Preparing spawn area: (\\d{1,3})%");
     private static final Pattern SERVING = Pattern.compile("Started serving on (\\d{1,5})");
+    private static final Pattern PACE = Pattern.compile("\\[Visudo\\] pace (\\d{1,4})");
     private static final Object[][] SIGNS = {
         {"Setting user:", 0.22f, "O'yin ochilmoqda"},
         {"LWJGL", 0.28f, "O'yin ochilmoqda"},
@@ -35,11 +37,16 @@ public final class Arrival {
     private volatile boolean seen;
     private volatile boolean failed;
     private volatile int port;
+    private volatile IntConsumer pace = fps -> { };
 
     /** Takes a line of the log, or several at once. */
     public void read(String line) {
         if (seen) {
             port(line);
+            Matcher m = PACE.matcher(line);
+            if (m.find()) {
+                pace.accept(Integer.parseInt(m.group(1)));
+            }
             return;
         }
         if (line.contains(SEEN)) {
@@ -79,6 +86,11 @@ public final class Arrival {
                 port = p > 0 && p < 65536 ? p : 0;
             }
         }
+    }
+
+    /** @param listener gets the pictures per second every few seconds while the player is moving; only where it was asked for */
+    public void onPace(IntConsumer listener) {
+        pace = listener;
     }
 
     /** 0..1. */

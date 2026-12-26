@@ -16,6 +16,8 @@ public final class Settings {
     public Renderer renderer = Renderer.AUTO;
     /** Adds a few well-known mods that make the game faster, once for every version. */
     public boolean fast = true;
+    /** Loudness of the menu's music and wind in percent; 0 = silence. */
+    public int sound = 60;
     /** The camera flies down into the world when it opens. */
     public boolean flight = true;
     public Graphics graphics = Graphics.KEEP;

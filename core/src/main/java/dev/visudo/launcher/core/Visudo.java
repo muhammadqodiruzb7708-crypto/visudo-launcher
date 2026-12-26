@@ -70,6 +70,11 @@ public final class Visudo {
         return online() ? server + "/csl/" : null;
     }
 
+    /** A page that hands a set of mods over to the launcher, or null. */
+    String setPage() {
+        return online() ? server + "/set" : null;
+    }
+
     /** The player's skin picture, or null when none was chosen. */
     public Path skin() {
         return current != null && Files.isRegularFile(skin) ? skin : null;

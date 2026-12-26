@@ -15,7 +15,7 @@ public enum Pack {
             "qANg5Jrr", "e4mc");
 
     /** Drawing on a phone goes through a translator that these two are not made for. */
-    private static final java.util.Set<String> NOT_ON_PHONES = java.util.Set.of("AANobbMI", "5ZwdcRci", "YL57xq9U");
+    static final java.util.Set<String> NOT_ON_PHONES = java.util.Set.of("AANobbMI", "5ZwdcRci", "YL57xq9U");
 
     /** @param missing names of mods that have nothing for the version */
     record Result(Instances.Instance instance, java.util.List<String> missing) {

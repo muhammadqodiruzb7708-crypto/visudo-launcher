@@ -2,8 +2,10 @@ package dev.visudo.launcher.android;
 
 import android.app.ActivityManager;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.database.Cursor;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -28,6 +30,7 @@ public final class AndroidMain extends AndroidApplication {
     private static final int PICK = 71;
 
     private Launcher launcher;
+    private LauncherApp app;
     private volatile Consumer<Path> picked;
     /** Without it the phone drops calls to everybody in the network, to save power. */
     private WifiManager.MulticastLock multicast;
@@ -46,7 +49,27 @@ public final class AndroidMain extends AndroidApplication {
         c.useImmersiveMode = true;
         c.useAccelerometer = false;
         c.useCompass = false;
-        initialize(new LauncherApp(launcher, new Phone(), -1), c);
+        app = new LauncherApp(launcher, new Phone(), -1);
+        initialize(app, c);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            receive(getIntent());
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        receive(intent);
+    }
+
+    /** A set of mods that a friend has sent: a link that was tapped, or a message handed over to us. */
+    private void receive(Intent intent) {
+        String text = Intent.ACTION_VIEW.equals(intent.getAction()) ? intent.getDataString()
+                : Intent.ACTION_SEND.equals(intent.getAction()) ? intent.getStringExtra(Intent.EXTRA_TEXT) : null;
+        if (text != null) {
+            app.received(text);
+        }
     }
 
     private final class Phone implements Platform {
@@ -78,6 +101,21 @@ public final class AndroidMain extends AndroidApplication {
                     Toast.makeText(AndroidMain.this, "Bu telefonda fayl tanlash oynasi yo'q", Toast.LENGTH_LONG).show();
                 }
             });
+        }
+
+        @Override
+        public boolean share(String text) {
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+            // We take such messages too, but nobody sends one to themselves.
+            Intent choose = Intent.createChooser(send, "Do'stga yuborish")
+                    .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[] {getComponentName()});
+            runOnUiThread(() -> startActivity(choose));
+            return true;
+        }
+
+        @Override
+        public boolean playsMusic() {
+            return ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
         }
 
         @Override
