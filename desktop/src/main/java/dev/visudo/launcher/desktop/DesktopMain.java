@@ -78,7 +78,6 @@ public final class DesktopMain {
         c.setForegroundFPS(60);
         // The window sleeps while the game or another program is in front.
         c.setIdleFPS(8);
-        c.disableAudio(true);
         c.setBackBufferConfig(8, 8, 8, 8, 24, 0, 4);
         c.setWindowListener(new Lwjgl3WindowAdapter() {
             @Override

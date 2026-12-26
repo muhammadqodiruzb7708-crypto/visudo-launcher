@@ -2,6 +2,19 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-26, 0.7.0
+
+- Ovoz: `Ambience` (32 kHz, hammasi kodda: 8 akkord, qo'ng'iroqlar, shamol, tuynukka tushish shovqini, fazodagi guvillash) va `Sound` (o'z oqimi, jim turganda karnayni bo'shatadi). O'yin ko'ringanda, launcher orqaga o'tganda va o'yinchining o'z musiqasi yangrayotganda jim. `Settings.sound` foizda, bosh menyuda tugmasi bor.
+- `mod` endi uchta ish qiladi, qaysi birini launcher `visudo-entry.properties` ga yozadi (`Wishes`): `flight` kirish kamerasi, `back` serverdan chiqqanda o'yinni o'zi yopish (`Way`, o'yinning `tick` iga ulanadi), `pace` yurganda har 5 soniyada `[Visudo] pace <fps>` yozish. Server uzib qo'ysa, sababi ko'rsatilgan oyna turadi, undan keyin yopiladi.
+- `Sharpness` (core): tasvir aniqligini tanlaydi. O'rtacha 35 FPS dan past bo'lsa 15% pasaytiradi, FPS 8% oshmasa qaytaradi va shu o'yinda boshqa tegmaydi. `GameCompanion` uni telefonda qo'llaydi (`Engine.sharpness`), har versiya uchun eslab qoladi. Faqat "Avto" da.
+- `ModSet`: `visudo://set/<versiya>/<yuklovchi>/<id.id.id>`. Server ochilgan bo'lsa, `https://.../set#...` sahifasi launcherni ochadi. Android `visudo://` havolasini va ulashilgan matnni qabul qiladi (`LauncherApp.received`). Fayldan qo'shilgan modlar va skin modi kirmaydi.
+
+Tekshirildi (Linux, demo, haqiqiy o'yin): 1.20.1, 1.21.1, 1.21.11 va 26.4.1 da `back` yoqilganda olamdan chiqib bosh menyu ko'ringan zahoti o'yin o'zi, tartibli yopildi (1-3 s), `pace` FPS ni yozdi. Demo serverga kirmaydi, shuning uchun bu bir kishilik olamda sinaldi; server ro'yxati va "uzildi" oynasi yo'li faqat nomlar bo'yicha tekshirilgan. To'plam: 1.21.1 dan havola olinib, bo'sh papkaga 6 mod, resurspak va shader o'rnatildi, noto'g'ri havolalar rad etildi. `node --test` 5/5. Ovoz WAV faylga yozib tahlil qilindi (buzilish yo'q, -18 LUFS, bitta yadroning 0.5%).
+
+Android 11 emulyatorida: `visudo://` havolasi ilova yopiq turganda ham to'plam oynasini ochdi va o'rnatdi, telefonga mos kelmaydigan Sodium tashlab ketildi; "Do'stga yuborish" oynasi chiqdi; ovoz kanali ishladi va boshqa oyna ochilganda bo'shadi. O'yin yuklanayotganda jurnalga sinov FPS qatorlari qo'yildi: tasvir 1280x720 dan 924x520 ga tushdi, foyda bo'lmagach 1088x612 ga qaytdi, qiymat saqlandi.
+
+**Tekshirilmadi:** haqiqiy serverdan chiqish (akkaunt kerak), haqiqiy telefonda FPS bilan moslashish va ovozning o'zi (men eshitolmayman), `/set` sahifasi haqiqiy Cloudflare'da, 1.20 dan eski versiyalarda qaytish.
+
 ## Claude, `ai/launcher-core`, 2026-12-26, 0.6.0
 
 - Sahna: `Sky` (qora tuynuk, yulduz nurini egadi), `Landscape` (sariq dala, tosh, qurigan daraxtlar, qilich), shamolda egiladigan o't, uzoqdagi "kimdir" (`Scene.watchStranger`), qarg'alar. Ko'l, tog' va sakuralar olib tashlandi. Qo'l Patrickning ustida tinch turadi, uni bossangiz silaydi. Sekin qurilmada avval uzoqdagi o't chizilmaydi (`Scene.rich`).

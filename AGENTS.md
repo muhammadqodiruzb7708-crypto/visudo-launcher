@@ -12,7 +12,8 @@
 - Visudo akkaunt faqat ism va skin: u o'yinni ochmaydi. Serverga parol, e-pochta yoki Microsoft tokeni yuborilmaydi; skin faqat Mojang tasdiqlagan Minecraft nomida ko'rsatiladi.
 - Uzoqdan o'ynash (`Tunnel`) faqat baytlarni o'tkazadi. O'yinning akkaunt tekshiruvi o'chirilmaydi va aylanib o'tilmaydi.
 - `mod` o'yin klasslarini faqat nom bilan topadi (reflection). Yangi versiyada nom o'zgarsa, mod jim o'chishi va o'yin odatdagidek ochilishi kerak.
-- Mojang rasmlari, logotipi, shriftlari va boshqa modlarning kodi olinmaydi.
+- Do'stdan kelgan to'plam havolasi ishonchsiz: undan faqat versiya, yuklovchi nomi va Modrinth raqamlari olinadi, nom va fayl manzillari Modrinth'dan so'raladi, o'rnatishdan oldin o'yinchidan so'raladi.
+- Mojang rasmlari, logotipi, shriftlari, musiqasi va boshqa modlarning kodi olinmaydi.
 - Token va kalitlar repozitoriyga, jurnalga yoki xato matniga tushmaydi.
 - `core` va `ui` Android 8 da ham ishlashi kerak: `java.net.http`, AWT, Swing va yangi Java metodlari ishlatilmaydi. Regex'da `}` belgisi `\\}` deb yoziladi, Android aks holda xato beradi.
 - Amethyst-Android kodi repozitoriyga ko'chirilmaydi, o'zgarish `engine/patches` ga yoziladi (LGPL-3.0, `engine/README.md`).

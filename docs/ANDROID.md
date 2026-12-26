@@ -23,7 +23,7 @@ Sozlamalar > Tugmalar: joylashuv (Visudo MQAH, Joystik, Klassik, Bedrock uslubi,
 
 ## Tezlik
 
-Sozlamalar > Tasvir aniqligi FPS ga eng ko'p ta'sir qiladi, keyin "O'yin ko'rinishi: Eng tez". "Tez rejim" telefonda Lithium, FerriteCore, Entity Culling va Ksyxis qo'yadi.
+Sozlamalar > Tasvir aniqligi: "Avto" da o'yin yurganingizda FPS ni o'lchaydi. O'rtacha 35 dan past bo'lsa, aniqlikni 15% ga kamaytirib ko'radi; FPS kamida 8% oshmasa, qaytarib qo'yadi (demak sekinlik tasvirdan emas). 40% dan pastga tushmaydi, topilgan qiymat har bir versiya uchun eslab qolinadi. O'yin menyusida o'zingiz o'zgartirsangiz, siz tanlagani qoladi. Bu sozlama FPS ga eng ko'p ta'sir qiladi, keyin "O'yin ko'rinishi: Eng tez". "Tez rejim" telefonda Lithium, FerriteCore, Entity Culling va Ksyxis qo'yadi.
 
 ## Muammo bo'lsa
 

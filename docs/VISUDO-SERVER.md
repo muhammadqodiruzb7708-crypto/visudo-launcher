@@ -1,11 +1,12 @@
 # Visudo serverini ochish
 
-Bu server ikki ishni qiladi:
+Bu server uch ishni qiladi:
 
 1. **Skin**: o'yinchining skinini boshqa Visudo o'yinchilariga ko'rsatadi.
 2. **Uzoqdagi do'stlar**: LAN'ga ochilgan olamni internet orqali boshqa Visudo o'yinchilariga ulab beradi. Bir Wi-Fi shart emas, routerda port ochish ham shart emas.
+3. **To'plam havolasi**: do'stga yuborilgan modlar ro'yxati messenjerda bosiladigan `https` havola bo'ladi (`/set` sahifasi launcherni ochadi). Ro'yxat `#` dan keyin turadi, serverga yetib bormaydi.
 
-Usiz ham launcher ishlaydi: skinni o'yinchining o'zi ko'radi, LAN esa bir Wi-Fi ichida qoladi.
+Usiz ham launcher ishlaydi: to'plam nusxalanadigan matn bo'lib yuboriladi, skinni o'yinchining o'zi ko'radi, LAN esa bir Wi-Fi ichida qoladi.
 
 Cloudflare'ning **bepul** tarifida ishlaydi. Pullik tarifga o'tmang, kerak emas. Ro'yxatdan o'tishda karta so'ralsa, to'xtang va shu yerga yozing: boshqa joy topiladi.
 
