@@ -18,6 +18,16 @@ public interface Platform {
     default void pick(Consumer<Path> picked) {
     }
 
+    /** Hands a text to another app, such as a messenger. False where there is no such thing. */
+    default boolean share(String text) {
+        return false;
+    }
+
+    /** True while the player listens to something of their own. Not asked while we play ourselves. */
+    default boolean playsMusic() {
+        return false;
+    }
+
     /** Some systems hide calls to everybody in the network from apps that do not ask for them. */
     default void lan(boolean listening) {
     }

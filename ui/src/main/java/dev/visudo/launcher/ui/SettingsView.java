@@ -44,6 +44,20 @@ final class SettingsView extends View {
         } else {
             computer(list, s);
         }
+        Table sound = card(list, "Musiqa va shamol", app.platform.touch() ? "Menyuda eshitiladi, o'yin ochilganda jim bo'ladi. O'zingiz musiqa eshitayotgan bo'lsangiz, xalaqit bermaydi."
+                : "Menyuda eshitiladi, o'yin ochilganda jim bo'ladi.");
+        int[] loud = {0, 30, 60, 100};
+        String[] names = {"O'chiq", "Past", "O'rta", "Baland"};
+        for (int i = 0; i < loud.length; i++) {
+            int one = loud[i];
+            sound.add(app.button(names[i], one == s.sound ? t.primary : t.line, () -> {
+                s.sound = one;
+                Dialogs.save(app);
+                app.rebuild();
+            })).height(40).minWidth(84).left().padRight(6);
+        }
+        sound.add().growX();
+
         Table versions = card(list, "Sinov versiyalari", "Snapshot, beta va alfa versiyalar ham ro'yxatlarda ko'rinadi.");
         versions.add(toggle(s.snapshots, () -> {
             s.snapshots = !s.snapshots;
@@ -107,7 +121,8 @@ final class SettingsView extends View {
         })).width(130).height(40).left().expandX();
 
         if (touch) {
-            Table sharp = card(list, "Tasvir aniqligi", "O'yin sekin ishlasa, kamaytiring: FPS ga eng ko'p shu ta'sir qiladi.");
+            Table sharp = card(list, "Tasvir aniqligi", "FPS ga eng ko'p shu ta'sir qiladi. \"Avto\" o'yin vaqtida FPS ni o'lchaydi: "
+                    + "past bo'lsa va foydasi tegsa, aniqlikni o'zi kamaytiradi hamda eslab qoladi. Fabric yoki Quilt bor versiyalarda ishlaydi.");
             for (int r : new int[] {0, 35, 50, 75, 100}) {
                 sharp.add(app.button(r == 0 ? "Avto" : r + "%", r == s.resolution ? t.primary : t.line, () -> {
                     s.resolution = r;

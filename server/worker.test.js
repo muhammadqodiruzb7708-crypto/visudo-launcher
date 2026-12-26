@@ -221,3 +221,20 @@ test('worlds of friends: listed, joined, passed on and closed', async () => {
     globalThis.Response = RealResponse;
   }
 });
+
+test('the page for sets opens the launcher and nothing else', async () => {
+  const r = await fetch(`${root}/set`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /^text\/html/);
+  assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
+  const script = (await r.text()).match(/<script>([^]*)<\/script>/)[1];
+  const open = (hash) => {
+    const link = { href: 'visudo://set/' };
+    new Function('location', 'document', script)({ hash }, { getElementById: () => link });
+    return link.href;
+  };
+  assert.equal(open('#1.21.1/fabric/AANobbMI.gvQqBUqZ'), 'visudo://set/1.21.1/fabric/AANobbMI.gvQqBUqZ');
+  for (const bad of ['', '#javascript:alert(1)', '#1.21.1/fabric/<b>', '#//evil.example/x']) {
+    assert.equal(open(bad), 'visudo://set/');
+  }
+});

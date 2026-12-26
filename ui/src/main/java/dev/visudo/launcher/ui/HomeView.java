@@ -9,6 +9,7 @@ import com.badlogic.gdx.utils.Scaling;
 import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.BuildInfo;
 import dev.visudo.launcher.core.Launcher.Recent;
+import dev.visudo.launcher.core.Settings;
 import dev.visudo.launcher.core.Visudo;
 
 /** The first screen: straight into a world or a server on the left, the player and Patrick on the right. */
@@ -74,6 +75,12 @@ final class HomeView extends View {
         // The game knows the player by the Minecraft name, so that one comes first.
         top.add(app.iconButton(Icons.USER, nobody ? "Akkauntga kirish" : account != null ? account.name() : visudo.name(), t.chipButton,
                 () -> app.open(new AccountView(app)))).height(40);
+        Settings settings = app.launcher.settings();
+        top.add(app.iconButton(settings.sound > 0 ? Icons.SOUND : Icons.SILENCE, "", t.chipButton, () -> {
+            settings.sound = settings.sound > 0 ? 0 : new Settings().sound;
+            Dialogs.save(app);
+            app.rebuild();
+        })).size(44, 40).padLeft(8);
         if (!touch) {
             // A phone app is left with the phone's own gesture.
             top.add(app.iconButton(Icons.LEAVE, "", t.chipButton, () -> Gdx.app.exit())).size(44, 40).padLeft(8);

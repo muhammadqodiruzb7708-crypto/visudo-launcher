@@ -89,6 +89,11 @@ final class FlightView extends View {
         }
     }
 
+    /** True from the moment the game itself comes into sight. */
+    boolean landing() {
+        return landing;
+    }
+
     private void arrived() {
         if (!landing) {
             landing = true;

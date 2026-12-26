@@ -45,6 +45,7 @@ public final class LauncherApp extends ApplicationAdapter {
     private final float fixedHour;
     private final List<GameSession> games = new ArrayList<>();
     private Scene scene;
+    private Sound sound;
     Space space;
     private Glass glass;
     private Stage stage;
@@ -68,6 +69,10 @@ public final class LauncherApp extends ApplicationAdapter {
     private float measured;
     private int frames;
     private boolean warm;
+    /** False while another app or the game is in front. */
+    private boolean awake = true;
+    /** What a friend has sent, until there is a moment to show it. */
+    private volatile String gift;
 
     /** @param fixedHour hour of the day the scene stays at, or a negative number to follow the clock */
     public LauncherApp(Launcher launcher, Platform platform, float fixedHour) {
@@ -111,6 +116,7 @@ public final class LauncherApp extends ApplicationAdapter {
         });
         Gdx.input.setInputProcessor(stage);
         Gdx.input.setCatchKey(Input.Keys.BACK, true);
+        sound = new Sound(platform);
         view = new HomeView(this);
         wearSkin();
     }
@@ -458,6 +464,21 @@ public final class LauncherApp extends ApplicationAdapter {
         Dialogs.message(this, "Bo'lmadi", message);
     }
 
+    /** A text that came from another app: a set of mods from a friend. */
+    public void received(String text) {
+        gift = text;
+    }
+
+    private void unwrap() {
+        String text = gift;
+        if (text != null && overlay == null && !(view instanceof FlightView)) {
+            gift = null;
+            ContentView mods = new ContentView(this);
+            open(mods);
+            mods.take(text);
+        }
+    }
+
     // --- games ---
 
     void started(GameSession session) {
@@ -497,6 +518,13 @@ public final class LauncherApp extends ApplicationAdapter {
                 }
             }
         }
+    }
+
+    /** Music as long as the menu is what the player sees; the game has its own. */
+    private void sing() {
+        boolean playing = view instanceof FlightView flight ? flight.landing() : !games.isEmpty();
+        sound.loud(awake && !playing ? launcher.settings().sound / 100f : 0);
+        sound.mood(through, scene.dive());
     }
 
     /** Dresses the figure in the player's skin: the one from Visudo, else the one of the Minecraft account. */
@@ -596,6 +624,8 @@ public final class LauncherApp extends ApplicationAdapter {
         }
         glass.behind(through ? space : scene, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         watchGames(dt);
+        unwrap();
+        sing();
         view.frame(dt);
         travel(dt);
         placeNames();
@@ -604,7 +634,19 @@ public final class LauncherApp extends ApplicationAdapter {
     }
 
     @Override
+    public void pause() {
+        awake = false;
+        sound.loud(0);
+    }
+
+    @Override
+    public void resume() {
+        awake = true;
+    }
+
+    @Override
     public void dispose() {
+        sound.dispose();
         stage.dispose();
         scene.dispose();
         space.dispose();
