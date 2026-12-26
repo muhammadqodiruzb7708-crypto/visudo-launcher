@@ -22,8 +22,19 @@ final class NewWorldView extends View {
     /** True for versions before 1.20: they start in their own menu and make the world there. */
     private boolean old;
 
+    /** True when the world is for a room of friends and not for this player alone. */
+    private final boolean room;
+
     NewWorldView(LauncherApp app) {
+        this(app, false);
+    }
+
+    NewWorldView(LauncherApp app, boolean room) {
         super(app);
+        this.room = room;
+        if (room) {
+            name = "Do'stlar xonasi";
+        }
     }
 
     @Override
@@ -39,10 +50,15 @@ final class NewWorldView extends View {
     @Override
     void build(Table root) {
         Theme t = app.theme();
-        Table head = app.header(root, "Yangi olam");
+        Table head = app.header(root, room ? "Yangi xona" : "Yangi olam");
         head.add(app.button(version == null ? "..." : version, t.chipButton, () -> Dialogs.version(app, "Qaysi versiyada?", null,
                 app.launcher::choices, this::choose))).height(40).minWidth(100).padRight(10);
 
+        if (old && room) {
+            root.add(app.wrapped("Xonalar 1.20 va undan yangi versiyalarda ishlaydi. Boshqa versiyani tanlang.", t.body, Theme.MUTED)).growX().padTop(6).row();
+            root.add().grow();
+            return;
+        }
         if (old) {
             root.add(app.wrapped(version + " eski versiya: u olamga to'g'ridan-to'g'ri kirita olmaydi. O'yin ochiladi, olamni o'sha yerda yaratasiz. "
                     + "Keyin u \"Olamlar\" ro'yxatida ham chiqadi.", app.theme().body, Theme.MUTED)).growX().padTop(6).row();
@@ -56,7 +72,7 @@ final class NewWorldView extends View {
         form.top().left();
         Table fields = new Table();
         TextField title = new TextField(name, t.field);
-        title.setMessageText("Olam nomi");
+        title.setMessageText(room ? "Xona nomi" : "Olam nomi");
         title.setMaxLength(40);
         title.setTextFieldListener((f, c) -> name = f.getText());
         TextField number = new TextField(seed, t.field);
@@ -78,7 +94,7 @@ final class NewWorldView extends View {
         form.add(extra).growX().padTop(2).row();
         root.add(app.scroll(form)).grow().padRight(8).row();
 
-        TextButton go = app.iconButton(Icons.PLAY, "Yaratish va kirish", t.primary, this::create);
+        TextButton go = app.iconButton(room ? Icons.ROOM : Icons.PLAY, room ? "Xonani ochish" : "Yaratish va kirish", t.primary, this::create);
         root.add(go).growX().height(50).padTop(8).padRight(8);
 
         if (version == null) {
@@ -119,14 +135,21 @@ final class NewWorldView extends View {
         if (version == null) {
             return;
         }
+        NewWorld world = new NewWorld(name.isBlank() ? "Yangi olam" : name, mode, difficulty, kind, seed, cheats, chest);
+        String chosen = version;
+        if (room) {
+            app.jobs.run(() -> app.launcher.rooms().create(world, chosen), r -> {
+                app.open(new RoomsView(app));
+                app.say(r.name() + " tayyor. Kod: " + r.code() + ". Uni do'stlaringizga yuboring.", Theme.GOOD);
+            }, app::fail);
+            return;
+        }
         if (app.launcher.accounts().current() == null) {
             app.open(new AccountView(app));
             app.say(BuildInfo.DEMO ? "O'z olamingiz uchun Microsoft bilan kiring. Hozircha rasmiy demo olam ochiladi."
                     : "O'z olamingizni ochish uchun Microsoft bilan kiring.", Theme.GOLD);
             return;
         }
-        NewWorld world = new NewWorld(name.isBlank() ? "Yangi olam" : name, mode, difficulty, kind, seed, cheats, chest);
-        String chosen = version;
         FlightView.start(app, new Space.Planet(world.name(), world.name().hashCode(), mode == NewWorld.Mode.HARDCORE ? Space.Kind.HARDCORE : Space.Kind.EARTH),
                 chosen, p -> app.launcher.createWorld(world, chosen, p));
     }

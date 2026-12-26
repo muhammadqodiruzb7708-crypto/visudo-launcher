@@ -59,7 +59,8 @@ final class HomeView extends View {
         Table big = new Table();
         float tall = touch ? 88 : 96;
         big.add(app.tile(Icons.PLUS, "Yangi olam", () -> app.open(new NewWorldView(app)))).height(tall).growX().uniformX();
-        big.add(app.tile(Icons.ENTER, "Serverga kirish", () -> app.open(new ServersView(app)))).height(tall).growX().uniformX().padLeft(10);
+        big.add(app.tile(Icons.ROOM, "Xonalar", () -> app.open(new RoomsView(app)))).height(tall).growX().uniformX().padLeft(10);
+        big.add(app.tile(Icons.ENTER, "Serverlar", () -> app.open(new ServersView(app)))).height(tall).growX().uniformX().padLeft(10);
         menu.add(big).growX().padBottom(10).row();
 
         Table small = new Table();
@@ -92,7 +93,7 @@ final class HomeView extends View {
         chip.setBackground(t.tag);
         chip.add(note).pad(1, 4, 1, 4);
         side.add(chip).right();
-        root.add(menu).width(touch ? 372 : 388).left().center();
+        root.add(menu).width(touch ? 424 : 428).left().center();
         root.add(side).grow();
 
         if (!asked) {

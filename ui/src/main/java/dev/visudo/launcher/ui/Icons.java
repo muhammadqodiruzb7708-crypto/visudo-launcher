@@ -38,10 +38,13 @@ final class Icons {
     static final String SILENCE = "\ue1ac";
     static final String SEND = "\ue152";
     static final String GIFT = "\ue0e1";
+    static final String ROOM = "\ue3d6";
+    static final String KEY = "\ue4a3";
+    static final String PASTE = "\ue3e8";
     static final String ALL = PLAY + WORLD + SERVER + MODS + SETTINGS + USER + LEAVE + BACK + PLUS + DOWN
             + UP + DOWNWARD + FORWARD + UP_LEFT + UP_RIGHT + SHIELD + SHIRT + OFFLINE + BUTTONS + RESET
             + ENTER + YES + NO + LAN + FAST + COMFORT + BEAUTY + FRIENDS + COPY + DIAMOND + SPADE + FAR
-            + SOUND + SILENCE + SEND + GIFT;
+            + SOUND + SILENCE + SEND + GIFT + ROOM + KEY + PASTE;
 
     private Icons() {
     }

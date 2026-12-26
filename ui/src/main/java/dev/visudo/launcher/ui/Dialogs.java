@@ -7,7 +7,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ProgressBar;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.utils.Align;
-import dev.visudo.launcher.core.BuildInfo;
+import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.GameSession;
 import dev.visudo.launcher.core.LauncherException;
 import dev.visudo.launcher.core.Progress;
@@ -214,13 +214,122 @@ final class Dialogs {
         });
     }
 
+    /**
+     * Asks for one line of text. The window stays open until the answer is taken or refused.
+     *
+     * @param where the page where the answer can be found, or null
+     */
+    static void ask(LauncherApp app, String title, String text, String hint, String now, String where, String yes, Consumer<String> take) {
+        app.overlay(app::closeOverlay, p -> {
+            Theme t = app.theme();
+            p.add(app.label(title, t.title, Theme.TEXT)).left().padBottom(8).row();
+            p.add(app.wrapped(text, t.body, Theme.MUTED)).width(480).padBottom(12).row();
+            TextField field = new TextField(now, t.field);
+            field.setMessageText(hint);
+            Table entry = new Table();
+            entry.add(field).growX().height(46).padRight(6);
+            // On a phone a text field of ours has no "paste" of its own.
+            entry.add(app.iconButton(Icons.PASTE, "", t.normal, () -> {
+                String copied = Gdx.app.getClipboard().getContents();
+                field.setText(copied == null ? "" : copied.strip().split("\\R", 2)[0]);
+            })).size(50, 46);
+            p.add(entry).width(480).padBottom(14).row();
+            Table line = new Table();
+            if (where != null) {
+                line.add(app.button("Qayerdan olaman?", t.quiet, () -> Gdx.net.openURI(where))).height(44).left();
+            }
+            line.add().growX();
+            line.add(app.button("Bekor qilish", t.normal, app::closeOverlay)).width(130).height(44).padRight(8);
+            line.add(app.button(yes, t.primary, () -> {
+                Gdx.input.setOnscreenKeyboardVisible(false);
+                take.accept(field.getText());
+            })).minWidth(130).height(44);
+            p.add(line).growX();
+        });
+    }
+
+    /** Where the player types the address of the Visudo server. */
+    static void visudoServer(LauncherApp app) {
+        ask(app, "Visudo serveri", "Cloudflare'da ochgan serveringiz manzili. Bo'sh qoldirsangiz, launcher o'zinikini ishlatadi.",
+                "https://visudo.nomingiz.workers.dev", app.launcher.settings().server, "https://dash.cloudflare.com", "Saqlash",
+                address -> app.jobs.run(() -> {
+                    app.launcher.setServer(address);
+                    return null;
+                }, x -> {
+                    app.closeOverlay();
+                    app.rebuild();
+                    app.say(app.launcher.visudo().online() ? "Visudo serveri ulandi." : "Visudo serveri uzildi.", Theme.GOOD);
+                }, message -> app.say(message, Theme.BAD)));
+    }
+
+    /** Where the owner types the id of the Microsoft application; without it Microsoft shows no sign-in page. */
+    static void application(LauncherApp app) {
+        ask(app, "Microsoft ilova raqami", "Microsoft kirish sahifasini faqat ro'yxatdan o'tgan ilovaga ochib beradi. Raqam (Application ID) olingach, "
+                + "uni shu yerga yozing, keyin \"Kirish\" to'g'ri o'sha sahifaga olib boradi. Tartibi: docs/MICROSOFT-LOGIN.md.",
+                "1a2b3c4d-1111-2222-3333-444455556666", app.launcher.settings().clientId, "https://entra.microsoft.com", "Saqlash", id -> app.jobs.run(() -> {
+                    app.launcher.setClientId(id);
+                    return null;
+                }, x -> {
+                    app.closeOverlay();
+                    app.rebuild();
+                    if (app.launcher.accounts().enabled()) {
+                        app.say("Saqlandi. Endi Microsoft bilan kirish mumkin.", Theme.GOOD);
+                    }
+                }, message -> app.say(message, Theme.BAD)));
+    }
+
+    /** Straight to Microsoft's own page. The browser comes back by itself when the player has signed in there. */
     static void microsoft(LauncherApp app) {
         if (!app.launcher.accounts().enabled()) {
-            message(app, "Kirish hali yoqilmagan", "Bu yig'mada Microsoft ilova raqami (client ID) yo'q. "
-                    + "O'yin akkaunt tekshirilgandan keyin ochiladi. Raqamni olish tartibi repozitoriydagi docs/MICROSOFT-LOGIN.md faylida."
-                    + (BuildInfo.DEMO ? " Bu sinov yig'masi: o'yinning rasmiy demosi akkauntsiz ham ochiladi." : ""));
+            application(app);
             return;
         }
+        app.jobs.run(app.launcher.accounts()::page, page -> {
+            Progress progress = new Progress();
+            Runnable cancel = () -> {
+                progress.cancel();
+                app.closeOverlay();
+            };
+            Gdx.net.openURI(page.url());
+            app.overlay(cancel, p -> {
+                Theme t = app.theme();
+                p.add(app.label("Brauzerda davom eting", t.title, Theme.TEXT)).left().padBottom(10).row();
+                p.add(app.wrapped("Microsoft sahifasi ochildi. Kirsangiz, launcher o'zi davom etadi. Parolingizni faqat Microsoft ko'radi.",
+                        t.body, Theme.MUTED)).width(480).padBottom(16).row();
+                Table line = new Table();
+                line.add(app.button("Bekor qilish", t.normal, cancel)).width(150).height(44).padRight(8);
+                line.add(app.button("Kod bilan", t.normal, () -> {
+                    cancel.run();
+                    withCode(app);
+                })).width(130).height(44).padRight(8);
+                line.add(app.button("Sahifani qayta ochish", t.primary, () -> Gdx.net.openURI(page.url()))).minWidth(190).height(44);
+                p.add(line).right();
+            });
+            if (page.waits()) {
+                app.jobs.run(() -> app.launcher.accounts().await(page, progress), account -> welcome(app, account), message -> {
+                    if (!progress.cancelled()) {
+                        app.fail(message);
+                    }
+                });
+            }
+        }, app::fail);
+    }
+
+    /** The browser has come back with an answer. */
+    static void signedIn(LauncherApp app, Callable<Account> work) {
+        app.overlay(null, p -> p.add(app.label("Akkaunt tekshirilmoqda...", app.theme().title, Theme.TEXT)).pad(10, 30, 10, 30));
+        app.jobs.run(work, account -> welcome(app, account), app::fail);
+    }
+
+    private static void welcome(LauncherApp app, Account account) {
+        app.platform.front();
+        app.wearSkin();
+        app.open(new AccountView(app));
+        app.say("Xush kelibsiz, " + account.name() + "!", Theme.GOOD);
+    }
+
+    /** For signing in on another device: a short code is typed on Microsoft's page. */
+    static void withCode(LauncherApp app) {
         app.jobs.run(app.launcher.accounts()::begin, code -> {
             Progress progress = new Progress();
             Runnable cancel = () -> {
@@ -241,15 +350,11 @@ final class Dialogs {
                 line.add(app.button("Nusxa olish", t.normal, () -> Gdx.app.getClipboard().setContents(code.userCode()))).width(150).height(44).padRight(8);
                 line.add(app.button("Sahifani ochish", t.primary, () -> {
                     Gdx.app.getClipboard().setContents(code.userCode());
-                    Gdx.net.openURI(code.page());
+                    Gdx.net.openURI(code.filled());
                 })).width(180).height(44);
                 p.add(line);
             });
-            app.jobs.run(() -> app.launcher.accounts().finish(code, progress), account -> {
-                app.wearSkin();
-                app.open(new AccountView(app));
-                app.say("Xush kelibsiz, " + account.name() + "!", Theme.GOOD);
-            }, message -> {
+            app.jobs.run(() -> app.launcher.accounts().finish(code, progress), account -> welcome(app, account), message -> {
                 if (!progress.cancelled()) {
                     app.fail(message);
                 }

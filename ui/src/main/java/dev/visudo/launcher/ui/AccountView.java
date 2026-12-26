@@ -44,18 +44,34 @@ final class AccountView extends View {
         root.add(app.scroll(list)).grow();
     }
 
+    /** The first thing on the page: one tap opens Microsoft's own sign-in page. */
     private void microsoft(Table list, Account account) {
         Theme t = app.theme();
-        Table row = card(list, Icons.SHIELD, "Microsoft", account == null ? "To'liq o'yin va serverlar. Minecraft sotib olingan akkaunt kerak."
-                : account.name() + " · litsenziya tekshirilgan");
-        if (account == null) {
-            row.add(app.button("Kirish", t.primary, () -> Dialogs.microsoft(app))).size(150, 42).left();
-        } else {
+        if (account != null) {
+            Table row = card(list, Icons.SHIELD, account.name(), "Microsoft · litsenziya tekshirilgan, hamma olam va serverlar ochiq");
             row.add(app.button("Chiqish", t.normal, () -> app.jobs.run(() -> {
                 app.launcher.accounts().signOut();
                 return null;
             }, x -> refresh(), app::fail))).size(150, 42).left();
+            return;
         }
+        boolean ready = app.launcher.accounts().enabled();
+        TextButton go = app.button("", t.primary, () -> Dialogs.microsoft(app));
+        go.clearChildren();
+        go.add(app.sign(Icons.SHIELD, t.iconBig, Theme.INK)).padLeft(6).padRight(14);
+        Table words = new Table();
+        words.add(app.label("Microsoft bilan kirish", t.title, Theme.INK)).left().row();
+        words.add(app.shortened(ready ? "To'g'ri Microsoft sahifasi ochiladi, keyin o'zi qaytadi" : "Avval ilova raqamini yozing", t.small, Theme.INK))
+                .left().growX().minWidth(0).padTop(-2);
+        go.add(words).growX().minWidth(0);
+        list.add(go).growX().height(76).padBottom(6).padRight(10).row();
+        Table small = new Table();
+        small.add(app.wrapped("To'liq o'yin, serverlar va xonalar uchun. Minecraft: Java Edition sotib olingan akkaunt kerak.", t.small, Theme.MUTED)).growX();
+        if (ready) {
+            small.add(app.button("Kod bilan", t.chipButton, () -> Dialogs.withCode(app))).height(36).padLeft(8);
+        }
+        small.add(app.iconButton(Icons.KEY, "", t.chipButton, () -> Dialogs.application(app))).size(44, 36).padLeft(6);
+        list.add(small).growX().padBottom(12).padRight(10).row();
     }
 
     private void visudo(Table list, Visudo.Profile p) {
@@ -97,9 +113,8 @@ final class AccountView extends View {
         boolean demo = account == null && BuildInfo.DEMO;
         Table row = card(list, Icons.OFFLINE, "Offline", account != null
                 ? account.name() + " · internet bo'lmasa ham o'yin ochiladi"
-                : "Internetsiz o'ynash. Avval bir marta Microsoft bilan kiring" + (demo ? "; hozircha rasmiy demo ochiladi." : "."));
+                : "Internetsiz o'ynash. Bir marta Microsoft bilan kirgan bo'lsangiz, ishlaydi" + (demo ? "; hozircha rasmiy demo ochiladi." : "."));
         if (account == null && !demo) {
-            row.add(app.button("Kirish", t.normal, () -> Dialogs.microsoft(app))).size(150, 42).left();
             return;
         }
         row.add(app.button(demo ? "Demoni ochish" : "O'ynash", t.normal,
