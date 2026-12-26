@@ -13,13 +13,15 @@ sourceSets {
     tools
 }
 
-// The icon is drawn by code, like every other picture here.
+// The owner's logo, in every size and form.
 def icons = tasks.register('icons', JavaExec) {
     def out = layout.buildDirectory.dir('icons')
+    def logo = file('src/tools/logo/visudo.png.base64')
+    inputs.file(logo)
     outputs.dir(out)
     classpath = sourceSets.tools.runtimeClasspath
     mainClass = 'dev.visudo.launcher.tools.IconMaker'
-    args = [out.get().asFile.path]
+    args = [out.get().asFile.path, logo.path]
     systemProperty 'java.awt.headless', 'true'
 }
 

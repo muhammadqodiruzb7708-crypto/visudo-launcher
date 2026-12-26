@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "visudo_entry",
+  "version": "${version}",
+  "name": "Visudo: olamga kirish",
+  "description": "Olamga kirganda kamera tepadan uchib tushadi. Visudo Launcher qo'yadi.",
+  "authors": ["MQAH"],
+  "environment": "client",
+  "mixins": ["visudo-entry.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.14.0"
+  }
+}

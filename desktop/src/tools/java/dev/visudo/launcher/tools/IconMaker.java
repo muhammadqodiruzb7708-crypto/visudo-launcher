@@ -1,35 +1,23 @@
 package dev.visudo.launcher.tools;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import javax.imageio.ImageIO;
 
-/** Draws the program's icon (a white V on a blue tile) and writes it in every form the builds need. */
+/** Turns the owner's logo (kept as text, because only text files live in this repository) into every form the builds need. */
 public final class IconMaker {
-    private static final String[] PICTURE = {
-        "dddddddddddddddd",
-        "dbbbbbbccbbbbbbd",
-        "dbbbbbccccbbbbbd",
-        "dbwwwbbccbbwwwbd",
-        "dbwwwsbbbbbwwwsd",
-        "dbbwwwsbbbwwwssd",
-        "dbbwwwsbbbwwwsbd",
-        "dcbbwwwsbwwwssbd",
-        "dcbbwwwsbwwwsbcd",
-        "dbbbbwwwwwwssbbd",
-        "dbbbbwwwwwwsbbbd",
-        "dbbbbbwwwwssbbbd",
-        "dbbbbbbwwssbbbbd",
-        "dbbbbbccsscbbbbd",
-        "dbbbbbbccbbbbbbd",
-        "dddddddddddddddd",
-    };
+    /** The sign without the word below it, as parts of the picture's size. */
+    private static final double SIGN_HEIGHT = 0.745;
 
     private IconMaker() {
     }
@@ -37,36 +25,65 @@ public final class IconMaker {
     public static void main(String[] args) throws IOException {
         Path out = Path.of(args[0]);
         Files.createDirectories(out.resolve("visudo"));
-        ImageIO.write(draw(256, 0), "png", out.resolve("visudo/icon.png").toFile());
-        ico(out.resolve("icon.ico"));
+        BufferedImage logo = ImageIO.read(new ByteArrayInputStream(Base64.getMimeDecoder().decode(Files.readAllBytes(Path.of(args[1])))));
+        BufferedImage sign = logo.getSubimage(0, 0, logo.getWidth(), (int) (logo.getHeight() * SIGN_HEIGHT));
+        ImageIO.write(tile(sign, 256, 0.82), "png", out.resolve("visudo/icon.png").toFile());
+        ImageIO.write(clear(sign), "png", out.resolve("visudo/logo.png").toFile());
+        // Android cuts its own shape out of the picture: only the middle two thirds are always seen.
+        ImageIO.write(tile(sign, 432, 0.56), "png", out.resolve("android.png").toFile());
+        ico(sign, out.resolve("icon.ico"));
     }
 
-    static BufferedImage draw(int size, int margin) {
-        BufferedImage grid = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < 16; y++) {
-            for (int x = 0; x < 16; x++) {
-                grid.setRGB(x, y, switch (PICTURE[y].charAt(x)) {
-                    case 'd' -> 0xff123a75;
-                    case 'c' -> 0xff35c4bf;
-                    case 'w' -> 0xfff6f2e6;
-                    case 's' -> 0xff0e2c5c;
-                    default -> 0xff1f63b8;
-                });
-            }
-        }
+    /** The sign in the middle of a black square. */
+    private static BufferedImage tile(BufferedImage sign, int size, double part) {
         BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
-        g.drawImage(grid, margin, margin, size - 2 * margin, size - 2 * margin, null);
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, size, size);
+        int w = (int) Math.round(size * part);
+        int h = w * sign.getHeight() / sign.getWidth();
+        // Halved step by step: one big step would leave out most of the picture.
+        BufferedImage from = opaque(sign, sign.getWidth(), sign.getHeight());
+        while (from.getWidth() / 2 > w) {
+            from = opaque(from, from.getWidth() / 2, from.getHeight() / 2);
+        }
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(from, (size - w) / 2, (size - h) / 2, w, h, null);
         g.dispose();
         return image;
     }
 
+    private static BufferedImage opaque(BufferedImage from, int w, int h) {
+        BufferedImage to = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = to.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(from, 0, 0, w, h, null);
+        g.dispose();
+        return to;
+    }
+
+    /** The sign alone, its black ground made transparent. */
+    private static BufferedImage clear(BufferedImage sign) {
+        BufferedImage from = opaque(sign, sign.getWidth(), sign.getHeight());
+        BufferedImage to = new BufferedImage(from.getWidth(), from.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < from.getHeight(); y++) {
+            for (int x = 0; x < from.getWidth(); x++) {
+                int light = from.getRGB(x, y) & 255;
+                int alpha = Math.min(255, light * 10);
+                // The dark half would drown in the black glass: it gets a little lighter there.
+                int shown = Math.min(255, 34 + light * 221 / 255);
+                to.setRGB(x, y, alpha << 24 | shown << 16 | shown << 8 | shown);
+            }
+        }
+        return to;
+    }
+
     /** Small sizes as plain pixels, the large one as PNG: the form every Windows version reads. */
-    private static void ico(Path file) throws IOException {
+    private static void ico(BufferedImage sign, Path file) throws IOException {
         int[] sizes = {16, 32, 48, 256};
         byte[][] data = new byte[sizes.length][];
         for (int i = 0; i < sizes.length; i++) {
-            data[i] = sizes[i] == 256 ? png(draw(256, 0)) : bitmap(draw(sizes[i], 0));
+            data[i] = sizes[i] == 256 ? png(tile(sign, 256, 0.82)) : bitmap(tile(sign, sizes[i], 0.92));
         }
         int offset = 6 + 16 * sizes.length;
         int total = offset;

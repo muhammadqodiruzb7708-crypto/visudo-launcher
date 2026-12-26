@@ -1,0 +1,20 @@
+// A small Fabric mod of our own: the flight into the world. It names the game's classes only as text, so one file fits
+// every version since 1.14.4 and none of the game's code is needed to build it.
+dependencies {
+    compileOnly 'net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7'
+}
+
+compileJava {
+    options.release = 8
+}
+
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('fabric.mod.json') {
+        expand(version: project.version)
+    }
+}
+
+jar {
+    archiveFileName = 'visudo-entry.jar'
+}
