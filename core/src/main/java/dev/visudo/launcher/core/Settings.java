@@ -30,6 +30,12 @@ public final class Settings {
     public boolean skins = true;
     /** Who finds the player's world when it is opened to LAN; needs the Visudo server. */
     public Share share = Share.ALL;
+    /** Opens the player's own worlds to LAN by themselves as soon as they are entered. */
+    public boolean lan;
+    /** Id of the Microsoft application for signing in, typed in by the player; empty = the one of this build. */
+    public String clientId = "";
+    /** Address of the Visudo server, typed in by the player; empty = the one of this build. */
+    public String server = "";
     /** Buttons over the game; only on phones. */
     public Controls.Layout buttons = Controls.Layout.JOYSTICK;
     public Controls.Style buttonStyle = Controls.Style.GLASS;
@@ -54,6 +60,12 @@ public final class Settings {
         }
         if (s.share == null) {
             s.share = Share.CODE;
+        }
+        if (s.clientId == null) {
+            s.clientId = "";
+        }
+        if (s.server == null) {
+            s.server = "";
         }
         if (s.graphics == null) {
             s.graphics = Graphics.KEEP;

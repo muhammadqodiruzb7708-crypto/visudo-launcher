@@ -29,8 +29,11 @@ public final class Tunnel implements Closeable {
      * @param open true to list the world for everybody, false for friends who have its code
      * @param world the world to join, or null
      * @param port where the game looks for that world on this device
+     * @param room the room this world belongs to, or null
+     * @param lease the right to run that room's world; never written anywhere either
      */
-    public record Plan(String server, String key, String name, String version, boolean open, String world, int port) {
+    public record Plan(String server, String key, String name, String version, boolean open, String world, int port,
+                       String room, String lease) {
         @Override
         public String toString() {
             return "Plan[" + world + "]";
@@ -106,7 +109,8 @@ public final class Tunnel implements Closeable {
     private void host() {
         while (!closed) {
             try (WebSocket socket = new WebSocket(plan.server() + "/v1/worlds/host?name=" + Http.encode(plan.name()) + "&version="
-                    + Http.encode(plan.version()) + "&open=" + (plan.open() ? 1 : 0), plan.key())) {
+                    + Http.encode(plan.version()) + "&open=" + (plan.open() ? 1 : 0)
+                    + (plan.room() == null ? "" : "&room=" + plan.room() + "&lease=" + Http.encode(plan.lease())), plan.key())) {
                 line = socket;
                 Thread calls = run("tunnel-call", () -> call(socket));
                 try {

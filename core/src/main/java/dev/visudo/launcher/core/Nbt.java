@@ -1,17 +1,24 @@
 package dev.visudo.launcher.core;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInput;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.BufferUnderflowException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -19,6 +26,9 @@ import java.util.zip.GZIPOutputStream;
 final class Nbt {
     private static final int MAX_DEPTH = 256;
     private static final int MAX_LENGTH = 16 * 1024 * 1024;
+
+    /** Bytes of the plain types 1 to 6. */
+    private static final int[] SIZES = {0, 1, 2, 4, 8, 4, 8};
 
     private Nbt() {
     }
@@ -44,6 +54,95 @@ final class Nbt {
             out.writeUTF("");
             put(out, root);
         }
+    }
+
+    /**
+     * Copies a file without some entries of its compound "Data". Everything else stays byte for byte as the game wrote it.
+     *
+     * @return false when there was nothing to leave out
+     */
+    static boolean strip(Path file, Set<String> names) throws IOException {
+        byte[] all;
+        try (InputStream in = new GZIPInputStream(Files.newInputStream(file))) {
+            all = Http.readAll(in);
+        }
+        ByteBuffer b = ByteBuffer.wrap(all);
+        ByteArrayOutputStream out = new ByteArrayOutputStream(all.length);
+        int from = 0;
+        boolean found = false;
+        try {
+            if (b.get() != 10) {
+                throw new IOException("not an NBT file");
+            }
+            word(b);
+            for (int type; (type = b.get()) != 0; ) {
+                if (!word(b).equals("Data") || type != 10) {
+                    skip(b, type, 1);
+                    continue;
+                }
+                for (int start = b.position(), inner; (inner = b.get()) != 0; start = b.position()) {
+                    String name = word(b);
+                    skip(b, inner, 2);
+                    if (names.contains(name)) {
+                        out.write(all, from, start - from);
+                        from = b.position();
+                        found = true;
+                    }
+                }
+            }
+        } catch (BufferUnderflowException | IllegalArgumentException e) {
+            throw new IOException("damaged NBT file", e);
+        }
+        if (!found) {
+            return false;
+        }
+        out.write(all, from, all.length - from);
+        Path part = file.resolveSibling(file.getFileName() + ".part");
+        try (OutputStream to = new GZIPOutputStream(Files.newOutputStream(part))) {
+            to.write(out.toByteArray());
+        }
+        Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
+        return true;
+    }
+
+    private static String word(ByteBuffer b) {
+        byte[] text = new byte[b.getShort() & 0xffff];
+        b.get(text);
+        return new String(text, StandardCharsets.UTF_8);
+    }
+
+    private static void skip(ByteBuffer b, int type, int depth) throws IOException {
+        if (depth > MAX_DEPTH) {
+            throw new IOException("NBT is nested too deep");
+        }
+        switch (type) {
+            case 1, 2, 3, 4, 5, 6 -> jump(b, SIZES[type]);
+            case 7 -> jump(b, b.getInt());
+            case 8 -> jump(b, b.getShort() & 0xffff);
+            case 9 -> {
+                int item = b.get();
+                int n = b.getInt();
+                for (int i = 0; i < n && item != 0; i++) {
+                    skip(b, item, depth + 1);
+                }
+            }
+            case 10 -> {
+                for (int inner; (inner = b.get()) != 0; ) {
+                    word(b);
+                    skip(b, inner, depth + 1);
+                }
+            }
+            case 11 -> jump(b, 4L * b.getInt());
+            case 12 -> jump(b, 8L * b.getInt());
+            default -> throw new IOException("unknown NBT type " + type);
+        }
+    }
+
+    private static void jump(ByteBuffer b, long bytes) throws IOException {
+        if (bytes < 0 || bytes > b.remaining()) {
+            throw new IOException("damaged NBT file");
+        }
+        b.position(b.position() + (int) bytes);
     }
 
     private static int type(Object o) {
