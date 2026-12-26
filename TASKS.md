@@ -16,10 +16,12 @@
 4. [ ] CurseForge
 5. [ ] macOS va Linux uchun o'rnatuvchi (dmg, deb)
 6. [ ] Rus va ingliz tillari
-7. [ ] Kompyuterda skinni fayl oynasidan tanlash (hozir sudrab tashlanadi), plash (cape)
+7. [ ] Serverdan chiqqanda ham launcherga qaytish (yordamchi mod kerak)
+8. [ ] Kompyuterda skinni fayl oynasidan tanlash (hozir sudrab tashlanadi), plash (cape)
 
 ## Tugagan
 
+- [x] Yangi sahna va Patrick, menyusiz kirish, LAN qidiruvi, mod to'plamlari, tez rejim (0.5.0)
 - [x] Uch xil akkaunt oynasi, Visudo skini va serveri, telefon tugmalarining turlari (0.4.0)
 - [x] Android'da o'yinning o'zi ochiladi, shisha dizayn (0.3.0)
 - [x] Forge, NeoForge va Quilt (0.2.0)

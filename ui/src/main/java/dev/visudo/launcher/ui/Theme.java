@@ -42,6 +42,7 @@ final class Theme implements Disposable {
     final Drawable card;
     final Drawable veil;
     final Drawable chip;
+    final Drawable tag;
     final TextButton.TextButtonStyle normal;
     final TextButton.TextButtonStyle primary;
     final TextButton.TextButtonStyle quiet;
@@ -70,6 +71,7 @@ final class Theme implements Disposable {
         panel = glass.new Pane(0x16213fa8, 0x0a1026c8, 0xffffff90, 26, 16, 14).glow(0x00000070, 30);
         card = glass.new Pane(0x1e2c4e90, 0x121b34a8, 0xffffff50, 18, 14, 8);
         veil = solid(0x05081580);
+        tag = glass.new Pane(0x0a0f2090, 0x0a0f20a0, 0xffffff30, 9, 8, 2);
         chip = glass.new Pane(0x0e1730b0, 0x0a1126c0, 0xffffff60, 19, 14, 5);
 
         normal = button(glass.new Pane(0x4a5d9280, 0x222f5598, 0xffffff70, 16, 14, 6),

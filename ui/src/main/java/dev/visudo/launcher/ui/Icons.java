@@ -22,8 +22,18 @@ final class Icons {
     static final String OFFLINE = "\ue1af";
     static final String BUTTONS = "\ue0df";
     static final String RESET = "\ue148";
+    static final String ENTER = "\ue10d";
+    static final String YES = "\ue06c";
+    static final String NO = "\ue1b2";
+    static final String LAN = "\ue1ae";
+    static final String FAST = "\ue1b4";
+    static final String COMFORT = "\ue09b";
+    static final String BEAUTY = "\ue412";
+    static final String FRIENDS = "\ue1a4";
+    static final String COPY = "\ue09e";
     static final String ALL = PLAY + WORLD + SERVER + MODS + SETTINGS + USER + LEAVE + BACK + PLUS + DOWN
-            + UP + DOWNWARD + FORWARD + UP_LEFT + UP_RIGHT + SHIELD + SHIRT + OFFLINE + BUTTONS + RESET;
+            + UP + DOWNWARD + FORWARD + UP_LEFT + UP_RIGHT + SHIELD + SHIRT + OFFLINE + BUTTONS + RESET
+            + ENTER + YES + NO + LAN + FAST + COMFORT + BEAUTY + FRIENDS + COPY;
 
     private Icons() {
     }

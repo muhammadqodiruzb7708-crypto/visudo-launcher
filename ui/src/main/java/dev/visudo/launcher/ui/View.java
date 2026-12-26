@@ -19,6 +19,11 @@ abstract class View {
         return false;
     }
 
+    /** The same screen with everything asked again; worlds may have changed while playing. */
+    View fresh() {
+        return this;
+    }
+
     /** Called when another screen takes its place. */
     void closed() {
     }

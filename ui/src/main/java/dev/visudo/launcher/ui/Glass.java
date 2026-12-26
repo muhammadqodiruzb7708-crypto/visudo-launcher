@@ -120,6 +120,8 @@ final class Glass implements Disposable {
     private float width = 1;
     private float height = 1;
     private float pixel = 1;
+    /** Size of the scene's picture compared to the screen. */
+    private float detail = 1;
 
     Glass() {
         screen.setVertices(new float[] {-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0});
@@ -132,8 +134,15 @@ final class Glass implements Disposable {
         pixel = unitsPerPixel;
     }
 
+    /** Draws the scene in fewer pixels from now on, for slow phones. */
+    void coarse() {
+        detail = Math.max(0.55f, detail - 0.2f);
+    }
+
     /** Draws the scene to the screen and keeps its blurred copy for the panes. */
-    void behind(Scene scene, int w, int h) {
+    void behind(Scene scene, int screenWidth, int screenHeight) {
+        int w = Math.round(screenWidth * detail);
+        int h = Math.round(screenHeight * detail);
         if (sharp == null || sharp.getWidth() != w || sharp.getHeight() != h) {
             free();
             sharp = new FrameBuffer(Pixmap.Format.RGB888, w, h, true);
@@ -161,7 +170,7 @@ final class Glass implements Disposable {
             pass(soft[1].getColorBufferTexture(), soft[0], 0, (1 + i) / sh);
         }
 
-        Gdx.gl.glViewport(0, 0, w, h);
+        Gdx.gl.glViewport(0, 0, screenWidth, screenHeight);
         sharp.getColorBufferTexture().bind(0);
         copy.bind();
         copy.setUniformi("u_texture", 0);

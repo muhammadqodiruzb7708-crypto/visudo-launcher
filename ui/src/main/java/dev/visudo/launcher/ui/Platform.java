@@ -18,6 +18,10 @@ public interface Platform {
     default void pick(Consumer<Path> picked) {
     }
 
+    /** Some systems hide calls to everybody in the network from apps that do not ask for them. */
+    default void lan(boolean listening) {
+    }
+
     /** Physical memory in MB. */
     default int memoryMb() {
         return Os.memoryMb();
