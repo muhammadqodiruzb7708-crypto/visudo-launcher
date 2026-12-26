@@ -7,8 +7,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Everything the screens need. Methods that take a {@link Progress} or talk to the internet block, so they
@@ -18,6 +21,9 @@ public final class Launcher {
     /** A server's answer together with the version we would join it with (null when it cannot be told). */
     public record Probe(ServerPing.Status status, String version) {
     }
+
+    /** Without it the first start stops at a welcome screen instead of going on into the world. */
+    private static final String FIRST_OPTIONS = "onboardAccessibility:false\n";
 
     private final Path root;
     private final Path official;
@@ -139,6 +145,9 @@ public final class Launcher {
      * and for worlds of the official launcher, a copy is opened and the original stays as it was.
      */
     public GameSession openWorld(Worlds.World world, String version, Progress progress) throws IOException, LauncherException {
+        if (BuildInfo.DEMO && accounts.current() == null && demoWorld(world)) {
+            return play(world.instance(), progress);
+        }
         Account account = accounts.ready();
         if (world.version() != null && versions().compare(version, world.version()) < 0) {
             throw new LauncherException("Dunyo " + world.version() + " da saqlangan, eskiroq " + version + " uni buzib qo'yadi.");
@@ -151,6 +160,44 @@ public final class Launcher {
             folder = Worlds.copyInto(world, instance, progress);
         }
         return start(instance, account, LaunchPlan.Target.world(folder), progress);
+    }
+
+    /** The one world the official demo plays; test builds open it without an account. */
+    private static boolean demoWorld(Worlds.World world) {
+        return !world.external() && world.dir().getFileName().toString().equals(NewWorld.DEMO_FOLDER);
+    }
+
+    /** Whether the launcher can make a world for this version. Older ones cannot be told to open one: they start in their own menu. */
+    public boolean makesWorlds(String version) throws IOException {
+        return NewWorld.supported(versions(), version);
+    }
+
+    /** Makes a world and goes straight into it. */
+    public GameSession createWorld(NewWorld world, String version, Progress progress) throws IOException, LauncherException {
+        Account account = accounts.ready();
+        Instances.Instance instance = instances.get(version);
+        Installer.Installed ready = prepare(instance, progress);
+        progress.stage("Olam tayyorlanmoqda");
+        String folder = NewWorld.folder(instance.saves(), world.name());
+        world.write(instance.saves().resolve(folder), version, ready.jar(), NewWorld.split(versions(), version));
+        return start(instance, account, LaunchPlan.Target.world(folder), progress);
+    }
+
+    /** What the player did last: a world or a server. Null when there was nothing yet. */
+    public record Recent(Worlds.World world, Servers.Server server) {
+    }
+
+    public Recent recent() throws IOException {
+        List<Worlds.World> worlds = worlds().stream().filter(w -> !w.external() && w.version() != null).toList();
+        if (BuildInfo.DEMO && accounts.current() == null) {
+            worlds = worlds.stream().filter(Launcher::demoWorld).toList();
+        }
+        Servers.Server server = servers.all().stream().filter(s -> s.address().equals(settings.lastServer)).findFirst().orElse(null);
+        Worlds.World world = worlds.isEmpty() ? null : worlds.get(0);
+        if (server != null && accounts.current() != null && (world == null || settings.lastServerTime > world.lastPlayed())) {
+            return new Recent(null, server);
+        }
+        return world == null ? null : new Recent(world, null);
     }
 
     /** False when the version has no "open this world" option (before 1.20) and stops at its own menu. */
@@ -191,15 +238,37 @@ public final class Launcher {
                 throw new LauncherException("Server versiyasi aniqlanmadi. Uni ro'yxatda qo'lda tanlang.");
             }
         }
-        return start(instances.get(version), account, LaunchPlan.Target.server(server.address()), progress);
+        GameSession session = start(instances.get(version), account, LaunchPlan.Target.server(server.address()), progress);
+        settings.lastServer = server.address();
+        settings.lastServerTime = System.currentTimeMillis();
+        saveSettings();
+        return session;
+    }
+
+    /** Starts listening for worlds that friends in the same network have opened. Close it when nobody looks any more. */
+    public LanGames lanGames() throws IOException {
+        return new LanGames();
     }
 
     // --- plain start ---
 
-    /** Starts a version at its own menu. Test builds open the game's official demo when nobody is signed in. */
+    /**
+     * Starts a version at its own menu: the only way for versions that cannot be told to open a world. Test builds play
+     * the game's official demo when nobody is signed in, and that one goes straight into its world where it can.
+     */
     public GameSession play(String version, Progress progress) throws IOException, LauncherException {
-        Account account = accounts.current() == null && BuildInfo.DEMO ? null : accounts.ready();
-        return start(instances.get(version), account, LaunchPlan.Target.MENU, progress);
+        Instances.Instance instance = instances.get(version);
+        if (accounts.current() != null || !BuildInfo.DEMO) {
+            return start(instance, accounts.ready(), LaunchPlan.Target.MENU, progress);
+        }
+        if (!NewWorld.supported(versions(), version)) {
+            return start(instance, null, LaunchPlan.Target.MENU, progress);
+        }
+        Path dir = instance.saves().resolve(NewWorld.DEMO_FOLDER);
+        if (!Files.isRegularFile(dir.resolve("level.dat"))) {
+            NewWorld.DEMO.write(dir, version, prepare(instance, progress).jar(), NewWorld.split(versions(), version));
+        }
+        return start(instance, null, LaunchPlan.Target.world(NewWorld.DEMO_FOLDER), progress);
     }
 
     private Installer.Installed prepare(Instances.Instance instance, Progress progress) throws IOException, LauncherException {
@@ -217,6 +286,13 @@ public final class Launcher {
         }
         // Without an account only the official demo opens; a Visudo name is only a name there.
         String guest = visudo.current() == null ? "Player" : visudo.current().name();
+        Path options = instance.dir().resolve("options.txt");
+        if (!Files.exists(options)) {
+            Files.createDirectories(instance.dir());
+            Files.writeString(options, engine != null ? engine.firstOptions() : FIRST_OPTIONS);
+        }
+        settings.graphics.apply(instance.dir());
+        instance = quickened(instance, account, progress);
         instance = dressed(instance, account, account == null ? guest : account.name(), progress);
         Installer.Installed ready = prepare(instance, progress);
         if (account == null && instance.loader() != Loader.NONE && ready.json().has("minecraftArguments")) {
@@ -226,19 +302,112 @@ public final class Launcher {
         progress.check();
         progress.stage("Minecraft " + instance.game() + " ochilmoqda");
         GameSession session;
+        boolean endsWithWorld = target.world() != null && LaunchPlan.quickPlay(ready.json());
         if (engine == null) {
             List<String> command = LaunchPlan.command(ready, account, guest, target, instance.dir(), settings.effectiveMemory(), os);
-            session = ProcessSession.start(instance.game(), command, instance.dir());
+            session = ProcessSession.start(instance.game(), command, instance.dir(),
+                    endsWithWorld ? instance.saves().resolve(target.world()) : null);
         } else {
             List<String> arguments = LaunchPlan.arguments(ready, account, guest, target, instance.dir(), os);
             session = engine.start(new Engine.Start(instance.game(), ready.json().toString(), ready.jar(), ready.logConfig(),
                     instance.dir(), Installer.javaVersion(ready.json()), settings.memoryMb,
-                    renderer(instance.game()), controls(), arguments));
+                    renderer(instance.game()), endsWithWorld, settings.resolution, controls(), arguments));
         }
         synchronized (sessions) {
             sessions.add(session);
         }
         return session;
+    }
+
+    /** Adds the mods that make the game faster, once for every version: what the player removes afterwards stays away. */
+    private Instances.Instance quickened(Instances.Instance instance, Account account, Progress progress) throws IOException {
+        Path mark = instance.dir().resolve("visudo-fast.txt");
+        boolean fits = instance.loader() == Loader.NONE || instance.loader() == Loader.FABRIC || instance.loader() == Loader.QUILT;
+        if (!settings.fast || !fits || Files.exists(mark) || account == null && versions().compare(instance.game(), "1.13") < 0) {
+            return instance;
+        }
+        try {
+            requireStopped(instance.game());
+            progress.stage("Tez rejim tayyorlanmoqda");
+            Pack.Result added = addPack(Pack.FAST, instance, progress);
+            Files.writeString(mark, String.join("\n", added.missing()));
+            return added.instance();
+        } catch (IOException | LauncherException e) {
+            notice = "Tez rejim qo'shilmadi: " + e.getMessage();
+            return instances.get(instance.game());
+        }
+    }
+
+    private Pack.Result addPack(Pack pack, Instances.Instance instance, Progress progress) throws IOException, LauncherException {
+        Map<String, String> mods = pack.mods(engine != null);
+        Instances.Instance target = instance;
+        if (instance.loader() == Loader.NONE) {
+            Map<String, Set<String>> known = Modrinth.gameVersions(List.copyOf(mods.keySet()));
+            if (known.values().stream().noneMatch(v -> v.contains(instance.game()))) {
+                throw new LauncherException(pack.title() + ": " + instance.game() + " uchun modlar hali chiqmagan.");
+            }
+            target = instances.withLoader(instance, Loader.FABRIC, Loaders.newest(Loader.FABRIC, instance.game()));
+        }
+        return new Pack.Result(target, Modrinth.installAll(Modrinth.Kind.MOD, mods, target, progress));
+    }
+
+    /** Installs a set of mods. Returns the names of those that do not exist for this version yet. */
+    public List<String> install(Pack pack, String version, Progress progress) throws IOException, LauncherException {
+        requireStopped(version);
+        Pack.Result added = addPack(pack, instances.get(version), progress);
+        if (pack == Pack.FAST) {
+            Files.writeString(added.instance().dir().resolve("visudo-fast.txt"), String.join("\n", added.missing()));
+        }
+        return added.missing();
+    }
+
+    public boolean onPhone() {
+        return engine != null;
+    }
+
+    /** How many of a version's mods and packs exist for another version. */
+    public record Fit(String version, int works, int all) {
+    }
+
+    /** For everything installed into this version: which other versions could take it along, newest first. */
+    public List<Fit> fits(String version) throws IOException {
+        List<String> ids = installed(version).stream().map(Modrinth.Installed::projectId).filter(id -> id != null && !id.isEmpty()).distinct().toList();
+        Map<String, Set<String>> known = ids.isEmpty() ? Map.of() : Modrinth.gameVersions(ids);
+        List<Fit> out = new ArrayList<>();
+        for (String v : choices()) {
+            if (!v.equals(version)) {
+                out.add(new Fit(v, (int) known.values().stream().filter(set -> set.contains(v)).count(), ids.size()));
+            }
+        }
+        return out;
+    }
+
+    /** Installs the same mods and packs into another version, in the files made for that one. The first version keeps its own. */
+    public List<String> takeAlong(String from, String to, Progress progress) throws IOException, LauncherException {
+        requireStopped(to);
+        Instances.Instance old = instances.get(from);
+        Instances.Instance target = instances.get(to);
+        List<Modrinth.Installed> all = Modrinth.installed(old);
+        if (target.loader() == Loader.NONE && old.loader() != Loader.NONE) {
+            progress.stage(old.loader().title() + " tayyorlanmoqda");
+            target = instances.withLoader(target, old.loader(), Loaders.newest(old.loader(), to));
+        }
+        List<String> missing = new ArrayList<>();
+        for (Modrinth.Kind kind : Modrinth.Kind.values()) {
+            Map<String, String> wanted = new LinkedHashMap<>();
+            for (Modrinth.Installed i : all) {
+                if (!i.kind().equals(kind.name())) {
+                    continue;
+                }
+                if (i.projectId() == null || i.projectId().isEmpty()) {
+                    missing.add(i.title());
+                } else {
+                    wanted.put(i.projectId(), i.title());
+                }
+            }
+            missing.addAll(Modrinth.installAll(kind, wanted, target, progress));
+        }
+        return missing;
     }
 
     /**

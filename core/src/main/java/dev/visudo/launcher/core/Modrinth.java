@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -138,6 +139,46 @@ public final class Modrinth {
             add(kind, projectId, null, title, instance, seen, added, progress);
         }
         return added;
+    }
+
+    /** The versions of the game every one of these projects has files for. */
+    static Map<String, Set<String>> gameVersions(List<String> projectIds) throws IOException {
+        Map<String, Set<String>> out = new HashMap<>();
+        for (int from = 0; from < projectIds.size(); from += 100) {
+            JsonArray ids = new JsonArray();
+            projectIds.subList(from, Math.min(projectIds.size(), from + 100)).forEach(ids::add);
+            for (JsonElement e : Json.parse(Http.get(API + "/projects?ids=" + Http.encode(ids.toString()))).getAsJsonArray()) {
+                JsonObject p = e.getAsJsonObject();
+                Set<String> versions = new HashSet<>();
+                Json.arr(p, "game_versions").forEach(v -> versions.add(v.getAsString()));
+                out.put(Json.str(p, "id", ""), versions);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Installs several projects and goes on when one has nothing for this version.
+     *
+     * @param wanted project ids with their names
+     * @return the names of those that could not be had
+     */
+    static List<String> installAll(Kind kind, Map<String, String> wanted, Instances.Instance instance, Progress progress) throws IOException {
+        List<String> missing = new ArrayList<>();
+        for (Map.Entry<String, String> e : wanted.entrySet()) {
+            Set<String> seen = new HashSet<>();
+            installed(instance).forEach(i -> seen.add(i.projectId()));
+            if (seen.contains(e.getKey())) {
+                continue;
+            }
+            progress.stage(e.getValue() + " tekshirilmoqda");
+            try {
+                add(kind, e.getKey(), null, e.getValue(), instance, seen, new ArrayList<>(), progress);
+            } catch (LauncherException x) {
+                missing.add(e.getValue());
+            }
+        }
+        return missing;
     }
 
     /** Fails when the mod has nothing for this version of the game. */

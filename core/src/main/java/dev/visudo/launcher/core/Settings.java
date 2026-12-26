@@ -14,6 +14,14 @@ public final class Settings {
     public boolean snapshots;
     /** Only on phones. */
     public Renderer renderer = Renderer.AUTO;
+    /** Adds a few well-known mods that make the game faster, once for every version. */
+    public boolean fast = true;
+    public Graphics graphics = Graphics.KEEP;
+    /** Percent of the screen's own resolution the game is drawn in; 0 = decide from the phone. Only on phones. */
+    public int resolution;
+    /** The last server joined, for the "continue" button. */
+    public String lastServer = "";
+    public long lastServerTime;
     /** Puts the player's Visudo skin, and other players', into the game with a small mod. */
     public boolean skins = true;
     /** Buttons over the game; only on phones. */
@@ -37,6 +45,9 @@ public final class Settings {
         }
         if (s.buttonStyle == null) {
             s.buttonStyle = Controls.Style.GLASS;
+        }
+        if (s.graphics == null) {
+            s.graphics = Graphics.KEEP;
         }
         return s;
     }
