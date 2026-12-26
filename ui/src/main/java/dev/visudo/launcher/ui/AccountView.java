@@ -22,6 +22,11 @@ final class AccountView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.ACCOUNT;
+    }
+
+    @Override
     Scene.Shot shot() {
         return Scene.Shot.ACCOUNT;
     }

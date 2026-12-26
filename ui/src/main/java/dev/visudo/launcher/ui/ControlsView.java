@@ -31,6 +31,11 @@ final class ControlsView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.SETTINGS;
+    }
+
+    @Override
     Scene.Shot shot() {
         return Scene.Shot.SETTINGS;
     }

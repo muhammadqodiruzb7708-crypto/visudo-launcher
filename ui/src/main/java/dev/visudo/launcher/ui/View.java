@@ -15,6 +15,11 @@ abstract class View {
         return Scene.Shot.HOME;
     }
 
+    /** What this screen sounds like. */
+    Ambience.Place place() {
+        return Ambience.Place.HOME;
+    }
+
     /** True for screens on the other side of the black hole, among the worlds. */
     boolean space() {
         return false;

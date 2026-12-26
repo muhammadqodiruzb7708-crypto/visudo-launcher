@@ -48,6 +48,11 @@ Section
   WriteRegStr HKCU "${KEY}" UninstallString '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${KEY}" NoModify 1
   WriteRegDWORD HKCU "${KEY}" NoRepair 1
+  ; Links of friends (a room, a set of mods) open the launcher.
+  WriteRegStr HKCU "Software\Classes\visudo" "" "URL:Visudo Launcher"
+  WriteRegStr HKCU "Software\Classes\visudo" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\visudo\DefaultIcon" "" "$INSTDIR\VisudoLauncher.ico"
+  WriteRegStr HKCU "Software\Classes\visudo\shell\open\command" "" '"$INSTDIR\VisudoLauncher.exe" "%1"'
 SectionEnd
 
 ; Worlds and downloaded versions live in %APPDATA%\VisudoLauncher and are left alone.
@@ -61,4 +66,5 @@ Section Uninstall
   Delete "$SMPROGRAMS\Visudo Launcher.lnk"
   Delete "$DESKTOP\Visudo Launcher.lnk"
   DeleteRegKey HKCU "${KEY}"
+  DeleteRegKey HKCU "Software\Classes\visudo"
 SectionEnd

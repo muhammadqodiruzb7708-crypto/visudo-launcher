@@ -13,6 +13,7 @@ final class Landscape {
     static final float SWORD_X = 24;
     static final float SWORD_Z = -44;
     private static final float SWORD_BLOCK = 0.42f;
+    static final float SWORD_TOP = 1.6f + 48 * SWORD_BLOCK;
     static final int NEAR_TUFTS = 1500;
     private static final int FAR_TUFTS = 1900;
 

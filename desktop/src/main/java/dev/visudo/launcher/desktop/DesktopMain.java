@@ -23,6 +23,13 @@ public final class DesktopMain {
         // Another data folder (a portable copy on a USB stick, tests): -Dvisudo.home=...
         String home = System.getProperty("visudo.home");
         Path root = home == null ? Os.CURRENT.defaultRoot() : Path.of(home);
+        // A link from a friend that was clicked in a browser or a messenger.
+        String link = args.length > 0 && args[0].startsWith("visudo://") ? args[0] : "";
+        Single single = Single.start(root, link);
+        if (single == null) {
+            // The launcher is open already and has got the link.
+            return;
+        }
         Path official = Path.of(System.getProperty("visudo.official", Os.CURRENT.officialMinecraft().toString()));
         float hour = Float.parseFloat(System.getProperty("visudo.hour", "-1"));
         // -Dvisudo.touch=true shows the phone's layout, to look at it without a phone.
@@ -69,6 +76,17 @@ public final class DesktopMain {
         };
         LauncherApp app = new LauncherApp(new Launcher(root, official, Os.CURRENT, null), platform, hour);
 
+        if (!link.isEmpty()) {
+            app.received(link);
+        }
+        single.listen(text -> {
+            if (!text.isEmpty()) {
+                app.received(text);
+            }
+            Gdx.app.postRunnable(platform::front);
+        });
+        LinuxDesktop.register();
+
         Lwjgl3ApplicationConfiguration c = new Lwjgl3ApplicationConfiguration();
         c.setTitle(BuildInfo.NAME);
         c.setWindowIcon("visudo/icon.png");
@@ -85,7 +103,11 @@ public final class DesktopMain {
                 app.filesDropped(files);
             }
         });
-        new Lwjgl3Application(app, c);
+        try {
+            new Lwjgl3Application(app, c);
+        } finally {
+            single.close();
+        }
     }
 
     private static long window() {

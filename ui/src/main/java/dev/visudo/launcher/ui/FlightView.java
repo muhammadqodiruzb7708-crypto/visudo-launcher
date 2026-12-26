@@ -67,6 +67,11 @@ final class FlightView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.FLIGHT;
+    }
+
+    @Override
     boolean space() {
         return true;
     }
@@ -94,9 +99,15 @@ final class FlightView extends View {
         return landing;
     }
 
+    /** 0..1: how much of the way is done. */
+    float way() {
+        return shown;
+    }
+
     private void arrived() {
         if (!landing) {
             landing = true;
+            app.sound().land();
             app.space.land();
         }
     }

@@ -23,7 +23,12 @@ public interface Platform {
         return false;
     }
 
-    /** True while the player listens to something of their own. Not asked while we play ourselves. */
+    /** Where our own sound goes. */
+    default Speaker speaker(int rate) {
+        return Speaker.usual(rate);
+    }
+
+    /** True while the player listens to something of their own beside us. Asked from another thread, while we play. */
     default boolean playsMusic() {
         return false;
     }
