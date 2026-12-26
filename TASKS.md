@@ -3,6 +3,7 @@
 ## Egasi qiladi
 
 - [ ] Microsoft ilovasini ochish va Minecraft API ruxsatini so'rash (`docs/MICROSOFT-LOGIN.md`)
+- [ ] Visudo skin serverini ochish: bepul, telefon brauzeridan (`docs/VISUDO-SERVER.md`)
 - [ ] CurseForge API kaliti kerakmi, hal qilish: kalitni launcher ichiga qo'yib bo'lmaydi, kichik server kerak
 - [ ] Android uchun chiqarish kalitini yaratish
 - [ ] Litsenziya tanlash
@@ -15,10 +16,11 @@
 4. [ ] CurseForge
 5. [ ] macOS va Linux uchun o'rnatuvchi (dmg, deb)
 6. [ ] Rus va ingliz tillari
-7. [ ] Menyudagi personajga o'z skinini qo'yish, launcherning o'z akkaunt tizimi (o'yin litsenziyasini almashtirmaydi)
+7. [ ] Kompyuterda skinni fayl oynasidan tanlash (hozir sudrab tashlanadi), plash (cape)
 
 ## Tugagan
 
+- [x] Uch xil akkaunt oynasi, Visudo skini va serveri, telefon tugmalarining turlari (0.4.0)
 - [x] Android'da o'yinning o'zi ochiladi, shisha dizayn (0.3.0)
 - [x] Forge, NeoForge va Quilt (0.2.0)
 - [x] Modlarni yangilash va orqaga qaytarish (0.2.0)

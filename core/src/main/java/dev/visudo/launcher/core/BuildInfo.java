@@ -10,6 +10,8 @@ public final class BuildInfo {
     public static final String NAME = "Visudo Launcher";
     public static final String VERSION;
     public static final String MICROSOFT_CLIENT_ID;
+    /** Address of the Visudo skin server (folder server/), or empty: then nobody else sees the player's skin. */
+    public static final String VISUDO_SERVER;
     /** Only in test builds (-Pdemo=true): the game's own demo opens without an account. */
     public static final boolean DEMO;
 
@@ -22,6 +24,7 @@ public final class BuildInfo {
         }
         VERSION = p.getProperty("version", "dev").trim();
         MICROSOFT_CLIENT_ID = p.getProperty("microsoft.clientId", "").trim();
+        VISUDO_SERVER = Visudo.address(p.getProperty("visudo.server", "").trim());
         DEMO = Boolean.parseBoolean(p.getProperty("demo", "false").trim());
     }
 

@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -18,6 +19,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
@@ -26,6 +28,7 @@ import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.GameSession;
 import dev.visudo.launcher.core.Http;
 import dev.visudo.launcher.core.Launcher;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -81,7 +84,7 @@ public final class LauncherApp extends ApplicationAdapter {
                 if (overlay == null && scene.touchesFigure(x / stage.getWidth() * 2 - 1, y / stage.getHeight() * 2 - 1)) {
                     scene.avatar.wave();
                 }
-                if (!(event.getTarget() instanceof com.badlogic.gdx.scenes.scene2d.ui.TextField)) {
+                if (!(event.getTarget() instanceof TextField)) {
                     stage.setKeyboardFocus(null);
                 }
                 return false;
@@ -96,6 +99,9 @@ public final class LauncherApp extends ApplicationAdapter {
     // --- moving between screens ---
 
     void open(View next) {
+        if (next != view) {
+            view.closed();
+        }
         view = next;
         scene.go(next.shot());
         overlay = null;
@@ -133,7 +139,11 @@ public final class LauncherApp extends ApplicationAdapter {
             Table page = new Table();
             page.setBackground(theme.panel);
             page.pad(14, 20, 16, 12);
-            root.pad(12).add(page).width(Math.min(1000, stage.getWidth() - 48)).growY();
+            if (view.besideFigure()) {
+                root.pad(12, 24, 12, 12).left().add(page).width(Math.min(560, stage.getWidth() * 0.6f)).growY();
+            } else {
+                root.pad(12).add(page).width(Math.min(1000, stage.getWidth() - 48)).growY();
+            }
             view.build(page);
         }
         if (overlayContent != null) {
@@ -172,9 +182,22 @@ public final class LauncherApp extends ApplicationAdapter {
         panel.pad(22, 26, 22, 26);
         overlayContent.accept(panel);
         overlay.add(panel).maxWidth(stage.getWidth() - 40).maxHeight(stage.getHeight() - 40);
+        if (platform.touch() && writes(panel)) {
+            // The phone's keyboard covers the lower half of the screen.
+            overlay.top().padTop(10);
+        }
         stage.addActor(overlay);
         overlay.getColor().a = 0;
         overlay.addAction(Actions.fadeIn(0.12f));
+    }
+
+    private static boolean writes(Group group) {
+        for (Actor a : group.getChildren()) {
+            if (a instanceof TextField || a instanceof Group g && writes(g)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     void closeOverlay() {
@@ -190,6 +213,11 @@ public final class LauncherApp extends ApplicationAdapter {
 
     Theme theme() {
         return theme;
+    }
+
+    /** Pixels of the screen in one unit of length. */
+    float pixels() {
+        return scale;
     }
 
     float width() {
@@ -318,7 +346,12 @@ public final class LauncherApp extends ApplicationAdapter {
 
     void started(GameSession session) {
         games.add(session);
-        say("Minecraft " + session.game() + " ochilmoqda, oynasi birozdan keyin chiqadi.", Theme.GOOD);
+        String notice = launcher.takeNotice();
+        if (notice != null) {
+            say(notice, Theme.GOLD);
+        } else {
+            say("Minecraft " + session.game() + " ochilmoqda, oynasi birozdan keyin chiqadi.", Theme.GOOD);
+        }
     }
 
     private void watchGames(float dt) {
@@ -341,19 +374,25 @@ public final class LauncherApp extends ApplicationAdapter {
         }
     }
 
-    /** Dresses the figure in the signed-in player's own skin. */
+    /** Dresses the figure in the player's skin: the one from Visudo, else the one of the Minecraft account. */
     void wearSkin() {
         Account a = launcher.accounts().current();
-        if (a == null) {
+        Path own = launcher.visudo().skin();
+        if (own != null) {
+            boolean slim = launcher.visudo().current().slim();
+            jobs.run(() -> Files.readAllBytes(own), bytes -> dress(bytes, slim), message -> { });
+        } else if (a == null) {
             scene.avatar.dress(DefaultSkin.draw(), false);
         } else if (a.skinUrl() != null) {
-            jobs.run(() -> Http.getBytes(a.skinUrl()), bytes -> {
-                try {
-                    scene.avatar.dress(new Pixmap(bytes, 0, bytes.length), a.slim());
-                } catch (RuntimeException e) {
-                    Gdx.app.error("visudo", "skin", e);
-                }
-            }, message -> { });
+            jobs.run(() -> Http.getBytes(a.skinUrl()), bytes -> dress(bytes, a.slim()), message -> { });
+        }
+    }
+
+    private void dress(byte[] picture, boolean slim) {
+        try {
+            scene.avatar.dress(new Pixmap(picture, 0, picture.length), slim);
+        } catch (RuntimeException e) {
+            Gdx.app.error("visudo", "skin", e);
         }
     }
 

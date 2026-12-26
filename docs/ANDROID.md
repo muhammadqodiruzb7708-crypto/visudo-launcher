@@ -15,6 +15,10 @@ O'yin telefonda [Amethyst-Android](https://github.com/AngelAuraMC/Amethyst-Andro
 - Standart versiya 1.21.11. 26.2 va undan yangi versiyalar Zink (Vulkan) orqali ochiladi, dvigatel mualliflari ularni hali to'liq barqaror demaydi.
 - Sodium kabi grafika modlarini dvigatel rasman qo'llamaydi.
 
+## Tugmalar
+
+Sozlamalar > Tugmalar: joylashuv (Joystik, Klassik, Bedrock uslubi, PvP, Qurilish, Chapaqay, Kam tugma), ko'rinish, o'lcham va quyuqlik. Har bir tugmani alohida o'zgartirish: o'yinda "Ko'proq" > "Sozlash" > "Tugmalarni o'zgartirish", tugagach yuqoridagi belgi orqali saqlang.
+
 ## Muammo bo'lsa
 
 Sozlamalar > "Jurnalni yuborish": oxirgi o'yin jurnali istalgan ilova orqali yuboriladi. Tokenlar undan o'chiriladi. Qora ekran yoki yopilib qolishda avval Sozlamalar > "Grafika" ni almashtirib ko'ring.

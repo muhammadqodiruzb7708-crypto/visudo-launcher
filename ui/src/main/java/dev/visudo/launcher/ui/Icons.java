@@ -12,7 +12,18 @@ final class Icons {
     static final String BACK = "\ue048";
     static final String PLUS = "\ue13d";
     static final String DOWN = "\ue06d";
-    static final String ALL = PLAY + WORLD + SERVER + MODS + SETTINGS + USER + LEAVE + BACK + PLUS + DOWN;
+    static final String UP = "\ue04a";
+    static final String DOWNWARD = "\ue042";
+    static final String FORWARD = "\ue049";
+    static final String UP_LEFT = "\ue04b";
+    static final String UP_RIGHT = "\ue04d";
+    static final String SHIELD = "\ue1ff";
+    static final String SHIRT = "\ue1ca";
+    static final String OFFLINE = "\ue1af";
+    static final String BUTTONS = "\ue0df";
+    static final String RESET = "\ue148";
+    static final String ALL = PLAY + WORLD + SERVER + MODS + SETTINGS + USER + LEAVE + BACK + PLUS + DOWN
+            + UP + DOWNWARD + FORWARD + UP_LEFT + UP_RIGHT + SHIELD + SHIRT + OFFLINE + BUTTONS + RESET;
 
     private Icons() {
     }

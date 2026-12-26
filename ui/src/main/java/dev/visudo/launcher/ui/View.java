@@ -14,6 +14,15 @@ abstract class View {
 
     abstract void build(Table root);
 
+    /** True when the page should leave the player's figure in sight. */
+    boolean besideFigure() {
+        return false;
+    }
+
+    /** Called when another screen takes its place. */
+    void closed() {
+    }
+
     /** Files dropped onto the window. */
     void filesDropped(java.util.List<java.nio.file.Path> files) {
         app.say("Fayl qo'shish uchun avval \"Modlar va resurslar\" bo'limini oching.", Theme.GOLD);

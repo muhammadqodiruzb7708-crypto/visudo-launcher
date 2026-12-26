@@ -11,6 +11,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.Renderer;
 import dev.visudo.launcher.core.Settings;
+import dev.visudo.launcher.core.Visudo;
 import java.util.List;
 import java.util.Locale;
 
@@ -46,19 +47,18 @@ final class SettingsView extends View {
             app.rebuild();
         })).width(130).height(40).left().expandX();
 
+        Table skins = card(list, "Visudo skini o'yinda", "O'yinga CustomSkinLoader modi qo'yiladi; modsiz versiyaga Fabric ham qo'shiladi.");
+        skins.add(toggle(s.skins, () -> {
+            s.skins = !s.skins;
+            Dialogs.save(app);
+            app.rebuild();
+        })).width(130).height(40).left().expandX();
+
         Account a = app.launcher.accounts().current();
-        Table account = card(list, "Akkaunt", a == null ? "Kirilmagan" : a.name());
-        if (a == null) {
-            account.add(app.button("Akkauntga kirish", t.primary, () -> Dialogs.login(app))).height(42).left().expandX();
-        } else {
-            account.add(app.button("Chiqish", t.normal, () -> app.jobs.run(() -> {
-                app.launcher.accounts().signOut();
-                return null;
-            }, x -> {
-                app.wearSkin();
-                app.rebuild();
-            }, app::fail))).height(42).left().expandX();
-        }
+        Visudo.Profile v = app.launcher.visudo().current();
+        Table account = card(list, "Akkaunt", a != null ? a.name() : v != null ? v.name() + " (Visudo)" : "Kirilmagan");
+        account.add(app.button("Ochish", a == null && v == null ? t.primary : t.normal, () -> app.open(new AccountView(app))))
+                .width(130).height(42).left().expandX();
         root.add(app.scroll(list)).grow();
     }
 
@@ -96,6 +96,10 @@ final class SettingsView extends View {
 
     private void phone(Table list, Settings s) {
         Theme t = app.theme();
+        Table buttons = card(list, "Tugmalar", "Hozir: " + s.buttons.title() + ", " + s.buttonStyle.title().toLowerCase(Locale.ROOT)
+                + ". O'yin ichida \"Ko'proq\" → \"Sozlash\" orqali har birini alohida ham o'zgartirasiz.");
+        buttons.add(app.iconButton(Icons.BUTTONS, "Turini tanlash", t.primary, () -> app.open(new ControlsView(app)))).height(42).left().expandX();
+
         Table draw = card(list, "Grafika", "O'yin qora ekran bo'lib qolsa yoki yopilib ketsa, boshqasini tanlab ko'ring.");
         draw.add(app.button(s.renderer.title(), t.chipButton, () -> Dialogs.pick(app, "Grafika", "Avtomatik rejim versiyaga qarab tanlaydi.",
                 List.of(Renderer.values()), Renderer::title, s.renderer, picked -> {

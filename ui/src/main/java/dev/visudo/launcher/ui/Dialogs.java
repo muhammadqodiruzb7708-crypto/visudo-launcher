@@ -123,7 +123,7 @@ final class Dialogs {
 
     static void start(LauncherApp app, Work<GameSession> work) {
         if (app.launcher.accounts().current() == null && !BuildInfo.DEMO) {
-            login(app);
+            app.open(new AccountView(app));
             return;
         }
         busy(app, "O'yin tayyorlanmoqda", work, app::started);
@@ -222,7 +222,7 @@ final class Dialogs {
         });
     }
 
-    static void login(LauncherApp app) {
+    static void microsoft(LauncherApp app) {
         if (!app.launcher.accounts().enabled()) {
             message(app, "Kirish hali yoqilmagan", "Bu yig'mada Microsoft ilova raqami (client ID) yo'q. "
                     + "O'yin akkaunt tekshirilgandan keyin ochiladi. Raqamni olish tartibi repozitoriydagi docs/MICROSOFT-LOGIN.md faylida."
@@ -255,7 +255,7 @@ final class Dialogs {
             });
             app.jobs.run(() -> app.launcher.accounts().finish(code, progress), account -> {
                 app.wearSkin();
-                app.home();
+                app.open(new AccountView(app));
                 app.say("Xush kelibsiz, " + account.name() + "!", Theme.GOOD);
             }, message -> {
                 if (!progress.cancelled()) {

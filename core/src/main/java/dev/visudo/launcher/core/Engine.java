@@ -20,15 +20,24 @@ public interface Engine {
      * @param java the Java version the game asks for
      * @param memoryMb memory chosen by the player, or 0
      * @param renderer what draws the game; never {@link Renderer#AUTO}
+     * @param controls the buttons over the game
      * @param arguments arguments of the game; the player's token is among them
      */
     record Start(String game, String json, Path jar, Path logConfig, Path dir, int java, int memoryMb,
-                 Renderer renderer, List<String> arguments) {
+                 Renderer renderer, ControlsFile controls, List<String> arguments) {
         @Override
         public String toString() {
             // Tokens must never reach a log file.
             return "Start[" + game + "]";
         }
+    }
+
+    /**
+     * A layout of buttons. The file is written once and then belongs to the player, who can change it inside the game.
+     *
+     * @param name a different one for every different layout
+     */
+    record ControlsFile(String name, String json) {
     }
 
     /** The newest version of the game known to run well with this engine. */

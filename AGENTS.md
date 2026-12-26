@@ -9,6 +9,7 @@
 ## Qoidalar
 
 - Litsenziyani chetlab o'tadigan rejim qo'shilmaydi. Akkaunt tekshirilmaguncha o'yin ochilmaydi. Rasmiy demo faqat `-Pdemo=true` sinov yig'masida, u tarqatilmaydi.
+- Visudo akkaunt faqat ism va skin: u o'yinni ochmaydi. Serverga parol, e-pochta yoki Microsoft tokeni yuborilmaydi; skin faqat Mojang tasdiqlagan Minecraft nomida ko'rsatiladi.
 - Mojang rasmlari, logotipi, shriftlari va boshqa modlarning kodi olinmaydi.
 - Token va kalitlar repozitoriyga, jurnalga yoki xato matniga tushmaydi.
 - `core` va `ui` Android 8 da ham ishlashi kerak: `java.net.http`, AWT, Swing va yangi Java metodlari ishlatilmaydi. Regex'da `}` belgisi `\\}` deb yoziladi, Android aks holda xato beradi.
@@ -20,6 +21,6 @@
 
 1. `AGENTS.md`, `TASKS.md`, `AI-HANDOFF.md` ni o'qing, ochiq pull requestlarni ko'ring.
 2. `ai/<vazifa>` branchida draft pull request oching. Bir PR = bitta vazifa.
-3. `gradle build` o'tsin. Ishga tushirishga tegsangiz, `gradle :core:smoke -Pdemo=true` bilan haqiqiy o'yinda tekshiring.
+3. `gradle build` o'tsin, `server` ga tegsangiz `node --test` ham. Ishga tushirishga tegsangiz, `gradle :core:smoke -Pdemo=true` bilan haqiqiy o'yinda tekshiring.
 4. `AI-HANDOFF.md` boshiga yozing: nima qilindi, nima tekshirilmadi.
 5. `main` ga o'zingiz merge qilmang va force push qilmang. Egasi tasdiqlaydi.
