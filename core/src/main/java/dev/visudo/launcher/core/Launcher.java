@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 
 /**
@@ -26,6 +27,8 @@ public final class Launcher {
     /** Without it the first start stops at a welcome screen instead of going on into the world. */
     private static final String FIRST_OPTIONS = "onboardAccessibility:false\n";
 
+    private static final long SETTLE_MS = 30_000;
+
     private final Path root;
     private final Path official;
     private final Os os;
@@ -35,6 +38,7 @@ public final class Launcher {
     private final Visudo visudo;
     private final Servers servers;
     private final Rooms rooms;
+    private final Owner owner;
     private final Instances instances;
     private final List<GameSession> sessions = new ArrayList<>();
     private Versions versions;
@@ -57,6 +61,7 @@ public final class Launcher {
         this.accounts = new Accounts(this.root, engine != null);
         this.visudo = new Visudo(this.root, "");
         useConnections();
+        this.owner = new Owner(this.root, BuildInfo.OWNER);
         this.rooms = new Rooms(this.root.resolve("rooms.json"), visudo);
         this.servers = new Servers(this.root.resolve("servers.json"));
         this.instances = new Instances(this.root.resolve("instances"));
@@ -525,6 +530,7 @@ public final class Launcher {
     /** @param friend the way to a friend's world, or null */
     private GameSession start(Instances.Instance instance, Account account, LaunchPlan.Target target, Tunnel.Plan friend, Progress progress)
             throws IOException, LauncherException {
+        settle();
         if (engine != null && sessionRunning()) {
             throw new LauncherException("Avval ochiq turgan o'yindan chiqing.");
         }
@@ -537,15 +543,34 @@ public final class Launcher {
         }
         settings.graphics.apply(instance.dir());
         instance = quickened(instance, account, progress);
-        instance = dressed(instance, account, account == null ? guest : account.name(), progress);
-        boolean known = versions().compare(instance.game(), EntryMod.SINCE) >= 0;
+        instance = widened(instance, account, progress);
+        boolean known = versions().compare(instance.game(), Inside.SINCE) >= 0;
+        boolean ownWorld = target.world() != null && friend == null;
+        if (ownWorld && settings.owner && owner.fits(instance.game()) && (instance.loader() == Loader.NONE
+                || instance.loader() == Loader.FABRIC && !owner.content(instance.loaderVersion()))) {
+            instance = instances.withLoader(instance, Loader.FABRIC, Loaders.newest(Loader.FABRIC, instance.game()));
+        }
+        Properties wishes = new Properties();
+        instance = dressed(instance, account, account == null ? guest : account.name(), wishes, progress);
+        // Never together with friends: a world with the owner's mod stays closed for everybody else.
+        List<Path> beside = new ArrayList<>(ownWorld ? ownerFiles(instance, progress) : List.of());
+        boolean alone = !beside.isEmpty();
         try {
-            EntryMod.put(instance, known && settings.flight && target != LaunchPlan.Target.MENU, known && target.server() != null,
-                    known && target.world() != null && (settings.lan || friend != null), known && engine != null && settings.resolution == 0);
+            if (known) {
+                wish(wishes, "flight", settings.flight && target != LaunchPlan.Target.MENU);
+                wish(wishes, "back", target != LaunchPlan.Target.MENU);
+                wish(wishes, "lan", target.world() != null && !alone && (settings.lan || friend != null));
+                wish(wishes, "pace", engine != null && settings.resolution == 0);
+            }
+            Path inside = Inside.put(root, instance, wishes);
+            if (inside != null) {
+                beside.add(inside);
+            }
         } catch (IOException e) {
             notice = "O'yin ichidagi yordamchi qo'yilmadi: " + e.getMessage();
         }
         Installer.Installed ready = prepare(instance, progress);
+        Inside.load(ready.json(), beside);
         if (account == null && instance.loader() != Loader.NONE && ready.json().has("minecraftArguments")) {
             // Old mod loaders drop the "demo" argument and would open the full game without an account.
             throw new LauncherException("Bu versiyani modlar bilan ochish uchun akkauntga kirish kerak.");
@@ -553,7 +578,7 @@ public final class Launcher {
         progress.check();
         progress.stage("Minecraft " + instance.game() + " ochilmoqda");
         progress.starting();
-        Tunnel.Plan tunnel = friend != null ? friend : ownWorld(target, account, instance.game());
+        Tunnel.Plan tunnel = friend != null || alone ? friend : ownWorld(target, account, instance.game());
         GameSession session;
         boolean direct = target != LaunchPlan.Target.MENU && (target.server() != null || LaunchPlan.quickPlay(ready.json()));
         boolean endsWithWorld = target.world() != null && direct;
@@ -577,6 +602,31 @@ public final class Launcher {
         return session;
     }
 
+    private static void wish(Properties wishes, String name, boolean on) {
+        if (on) {
+            wishes.setProperty(name, "true");
+        }
+    }
+
+    /** A game that is just saving is left alone until it is done: it may be the same world. */
+    private void settle() throws IOException {
+        List<GameSession> open;
+        synchronized (sessions) {
+            open = List.copyOf(sessions);
+        }
+        long end = System.currentTimeMillis() + SETTLE_MS;
+        try {
+            for (GameSession s : open) {
+                while (s.running() && s.leaving() && System.currentTimeMillis() < end) {
+                    Thread.sleep(50);
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted", e);
+        }
+    }
+
     /** Adds the mods that make the game faster, once for every version: what the player removes afterwards stays away. */
     private Instances.Instance quickened(Instances.Instance instance, Account account, Progress progress) throws IOException {
         Path mark = instance.dir().resolve("visudo-fast.txt");
@@ -594,6 +644,50 @@ public final class Launcher {
             notice = "Tez rejim qo'shilmadi: " + e.getMessage();
             return instances.get(instance.game());
         }
+    }
+
+    /** Adds or removes the far horizon, as the player has chosen it. */
+    private Instances.Instance widened(Instances.Instance instance, Account account, Progress progress) throws IOException {
+        if (settings.horizon == 0) {
+            if (Horizon.ours(instance.dir()) && !running(instance.game())) {
+                Horizon.remove(instance);
+            }
+            return instance;
+        }
+        try {
+            if (!Horizon.installed(instance)) {
+                if (instance.loader() == Loader.NONE && account == null && versions().compare(instance.game(), "1.13") < 0) {
+                    return instance;
+                }
+                requireStopped(instance.game());
+                progress.stage("Uzoq ufq tayyorlanmoqda");
+                Map<String, String> mod = Map.of(Horizon.PROJECT, Horizon.TITLE);
+                if (Modrinth.gameVersions(List.copyOf(mod.keySet())).values().stream().noneMatch(v -> v.contains(instance.game()))) {
+                    notice = "Uzoq ufq " + instance.game() + " uchun hali chiqmagan.";
+                    return instance;
+                }
+                Instances.Instance target = instance.loader() != Loader.NONE ? instance
+                        : instances.withLoader(instance, Loader.FABRIC, Loaders.newest(Loader.FABRIC, instance.game()));
+                if (!Modrinth.installAll(Modrinth.Kind.MOD, mod, target, progress).isEmpty()) {
+                    notice = "Uzoq ufq bu versiya va yuklovchi uchun topilmadi.";
+                    return target;
+                }
+                Horizon.apply(target.dir(), settings.horizon);
+                return target;
+            }
+            if (Horizon.ours(instance.dir())) {
+                Horizon.apply(instance.dir(), settings.horizon);
+            }
+        } catch (IOException | LauncherException e) {
+            notice = "Uzoq ufq qo'shilmadi: " + e.getMessage();
+            return instances.get(instance.game());
+        }
+        return instance;
+    }
+
+    /** Distances the far horizon can be set to, in chunks. */
+    public int[] horizons() {
+        return Horizon.CHOICES.clone();
     }
 
     private Pack.Result addPack(Pack pack, Instances.Instance instance, Progress progress) throws IOException, LauncherException {
@@ -746,26 +840,55 @@ public final class Launcher {
 
     /**
      * Prepares Visudo skins for this start. Skins are never worth a game that does not open, so whatever goes wrong here
-     * is only told to the player.
+     * is only told to the player. Our own part shows the skins in Fabric and Quilt; the other loaders and older versions have CustomSkinLoader for it.
+     *
+     * @param wishes what our own part shall do is added here
      */
-    private Instances.Instance dressed(Instances.Instance instance, Account account, String player, Progress progress)
+    private Instances.Instance dressed(Instances.Instance instance, Account account, String player, Properties wishes, Progress progress)
             throws IOException, LauncherException {
         Path skin = visudo.skin();
-        boolean ready = SkinMod.installed(instance);
         boolean wanted = settings.skins && visudo.current() != null && (skin != null || visudo.online());
+        if (wanted) {
+            try {
+                if (visudo.online()) {
+                    progress.stage("Skin serverga yuborilmoqda");
+                    visudo.send(account);
+                }
+            } catch (IOException | LauncherException e) {
+                notice = "Skin serverga yuborilmadi, boshqalar hozircha eskisini ko'radi: " + e.getMessage();
+            }
+        }
+        boolean plain = instance.loader() == Loader.NONE;
+        if ((plain || Inside.fits(instance)) && versions().compare(instance.game(), Inside.SINCE) >= 0) {
+            if (SkinMod.ours(instance) && !running(instance.game())) {
+                SkinMod.remove(instance);
+            }
+            if (!wanted) {
+                return instance;
+            }
+            try {
+                Instances.Instance target = !plain ? instance : instances.withLoader(instance, Loader.FABRIC, Loaders.newest(Loader.FABRIC, instance.game()));
+                if (skin != null) {
+                    wishes.setProperty("skin", skin.toAbsolutePath().toString());
+                    wishes.setProperty("slim", Boolean.toString(visudo.current().slim()));
+                }
+                if (visudo.online()) {
+                    wishes.setProperty("skins", visudo.skinRoot());
+                    wishes.setProperty("cache", root.resolve("cache/skins").toString());
+                }
+                wishes.setProperty("player", player);
+                return target;
+            } catch (IOException | LauncherException e) {
+                notice = "O'yin Visudo skinisiz ochildi: " + e.getMessage();
+                return instance;
+            }
+        }
+        boolean ready = SkinMod.installed(instance);
         if (!wanted) {
             if (ready) {
                 SkinMod.configure(instance.dir(), player, null, false, null);
             }
             return instance;
-        }
-        try {
-            if (visudo.online()) {
-                progress.stage("Skin serverga yuborilmoqda");
-                visudo.send(account);
-            }
-        } catch (IOException | LauncherException e) {
-            notice = "Skin serverga yuborilmadi, boshqalar hozircha eskisini ko'radi: " + e.getMessage();
         }
         if (!ready && account == null && versions().compare(instance.game(), "1.13") < 0) {
             // Such a version cannot open its demo with a mod loader.
@@ -775,7 +898,7 @@ public final class Launcher {
             if (!ready) {
                 requireStopped(instance.game());
                 progress.stage("Skin modi tayyorlanmoqda");
-                if (instance.loader() == Loader.NONE) {
+                if (plain) {
                     // The loader is added only when the mod exists for this version of the game.
                     Instances.Instance trial = new Instances.Instance(instance.game(), Loader.FABRIC,
                             Loaders.newest(Loader.FABRIC, instance.game()), instance.dir());
@@ -789,6 +912,38 @@ public final class Launcher {
             notice = "O'yin Visudo skinisiz ochildi: " + e.getMessage();
         }
         return instance;
+    }
+
+    /** The owner's own mod, only in the owner's own worlds: neither on servers nor in anything shared with friends. */
+    private List<Path> ownerFiles(Instances.Instance instance, Progress progress) {
+        if (!owner.unlocked() || !settings.owner) {
+            return List.of();
+        }
+        if (owner.title() == null) {
+            // Later versions come while the menu is open, never while the player waits for the game.
+            try {
+                owner.update(false, progress);
+            } catch (IOException | RuntimeException e) {
+                notice = "Modingiz yuklanmadi: " + e.getMessage();
+            }
+        }
+        List<Path> files = new ArrayList<>(owner.files(instance.game()));
+        if (files.isEmpty() || instance.loader() != Loader.FABRIC) {
+            return List.of();
+        }
+        try {
+            if (Modrinth.installed(instance).stream().noneMatch(i -> i.projectId().equals(Modrinth.FABRIC_API))) {
+                files.add(Modrinth.beside(owner.dir(), Modrinth.FABRIC_API, "Fabric API", instance, progress));
+            }
+            return files;
+        } catch (IOException | LauncherException e) {
+            notice = "Modingiz bu safar ochilmadi: " + e.getMessage();
+            return List.of();
+        }
+    }
+
+    public Owner owner() {
+        return owner;
     }
 
     /** 26.2 and later need more of OpenGL than a translation to the phone's own graphics can give, so they go through Vulkan. */
