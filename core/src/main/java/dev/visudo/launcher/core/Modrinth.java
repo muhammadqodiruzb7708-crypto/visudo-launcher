@@ -22,7 +22,7 @@ import java.util.zip.ZipFile;
 /** Searching Modrinth and installing from it. */
 public final class Modrinth {
     private static final String API = "https://api.modrinth.com/v2";
-    private static final String FABRIC_API = "P7dR8mSH";
+    static final String FABRIC_API = "P7dR8mSH";
     private static final String IRIS = "YL57xq9U";
     private static final String BACKUP = "backup";
 
@@ -222,6 +222,27 @@ public final class Modrinth {
             first = first == null ? v : first;
         }
         return first;
+    }
+
+    /** Brings one file into a folder of ours, without touching the player's own mods. Asks again only when it is missing. */
+    static Path beside(Path dir, String projectId, String title, Instances.Instance instance, Progress progress) throws IOException, LauncherException {
+        Path note = dir.resolve(projectId + "-" + instance.game() + ".txt");
+        if (Files.isRegularFile(note)) {
+            Path have = FileTools.inside(dir, Files.readString(note).strip());
+            if (Files.isRegularFile(have)) {
+                return have;
+            }
+        }
+        JsonObject version = newest(Kind.MOD, projectId, instance);
+        JsonObject file = version == null ? null : primaryFile(version);
+        if (file == null) {
+            throw noFile(Kind.MOD, title, instance);
+        }
+        String name = FileTools.fileName(Json.str(file, "filename", ""));
+        progress.stage(title + " yuklanmoqda", Json.num(file, "size", 0));
+        Http.download(Json.str(file, "url", ""), dir.resolve(name), Json.str(Json.obj(file, "hashes"), "sha1", ""), progress);
+        Files.writeString(note, name);
+        return dir.resolve(name);
     }
 
     /** Installs one mod with only what it cannot do without. */

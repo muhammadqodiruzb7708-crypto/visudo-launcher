@@ -31,6 +31,8 @@ import dev.visudo.launcher.core.Accounts;
 import dev.visudo.launcher.core.GameSession;
 import dev.visudo.launcher.core.Http;
 import dev.visudo.launcher.core.Launcher;
+import dev.visudo.launcher.core.Progress;
+import dev.visudo.launcher.core.Look;
 import dev.visudo.launcher.core.Rooms;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,6 +48,8 @@ public final class LauncherApp extends ApplicationAdapter {
     final Jobs jobs = new Jobs();
     private final float fixedHour;
     private final List<GameSession> games = new ArrayList<>();
+    /** Games the player has left that still save their world. */
+    private final List<GameSession> left = new ArrayList<>();
     private Scene scene;
     private Sound sound;
     Space space;
@@ -87,7 +91,7 @@ public final class LauncherApp extends ApplicationAdapter {
 
     @Override
     public void create() {
-        scene = new Scene(fixedHour);
+        scene = new Scene(fixedHour, look(), Gdx.files.absolute(lookFile("sky").toString()));
         space = new Space(scene.sky);
         glass = new Glass();
         viewport = new ScreenViewport();
@@ -119,17 +123,50 @@ public final class LauncherApp extends ApplicationAdapter {
         Gdx.input.setInputProcessor(stage);
         Gdx.input.setCatchKey(Input.Keys.BACK, true);
         sound = new Sound(platform);
+        cry();
         view = new HomeView(this);
         wearSkin();
+        jobs.run(() -> launcher.owner().update(false, new Progress()), fresh -> {
+            if (fresh) {
+                say("Modingiz yangilandi: " + launcher.owner().title(), Theme.GOOD);
+            }
+        }, message -> { });
     }
 
     private void touched(Scene.Touched what) {
         switch (what) {
-            case PATRICK -> sound().squeak();
+            case PET -> sound().squeak();
             case SWORD -> sound().sword();
             case HOLE -> sound().hole();
             default -> { }
         }
+    }
+
+    private Look look() {
+        return launcher.settings().look;
+    }
+
+    /** The player's own picture or recording for the menu; it need not be there. */
+    Path lookFile(String name) {
+        return launcher.root().resolve("look").resolve(name);
+    }
+
+    /** The menu was given another look. */
+    void dress() {
+        scene.wear(look(), Gdx.files.absolute(lookFile("sky").toString()));
+        cry();
+        restyle();
+    }
+
+    private void cry() {
+        sound.pet(look().pet, lookFile("voice-" + look().pet.name().toLowerCase(java.util.Locale.ROOT)));
+    }
+
+    private void restyle() {
+        clearStage();
+        toast = null;
+        theme.dispose();
+        theme = new Theme(scale, glass, look());
     }
 
     Ambience sound() {
@@ -248,7 +285,7 @@ public final class LauncherApp extends ApplicationAdapter {
             }
         } else {
             names.add(nameTag(playerName(), Theme.TEXT));
-            names.add(nameTag(Patrick.NAME, Theme.GOLD));
+            names.add(nameTag(look().petName(), Theme.GOLD));
         }
         for (Table name : names) {
             stage.getRoot().addActorAfter(shade, name);
@@ -285,7 +322,7 @@ public final class LauncherApp extends ApplicationAdapter {
                 scene.nameOf(i == 1, place);
             }
             Table tag = names.get(i);
-            tag.setVisible(place.z > 0.02f);
+            tag.setVisible(place.z > 0.02f && (through || look().names));
             tag.getColor().a = place.z;
             tag.setPosition(place.x * stage.getWidth() - tag.getWidth() / 2, place.y * stage.getHeight());
         }
@@ -533,6 +570,16 @@ public final class LauncherApp extends ApplicationAdapter {
     }
 
     private void watchGames(float dt) {
+        for (GameSession g : games) {
+            if (g.leaving() && !left.contains(g)) {
+                // Back at once; the world is saved behind the menu.
+                left.add(g);
+                platform.front();
+                if (overlay == null) {
+                    open(view.fresh());
+                }
+            }
+        }
         watch += dt;
         if (watch < 1) {
             return;
@@ -547,7 +594,10 @@ public final class LauncherApp extends ApplicationAdapter {
             if (!g.running()) {
                 it.remove();
                 roomsDue = true;
-                platform.front();
+                boolean already = left.remove(g);
+                if (!already) {
+                    platform.front();
+                }
                 if (g.problem() != null) {
                     Dialogs.crashed(this, g);
                     if (view.space()) {
@@ -557,7 +607,7 @@ public final class LauncherApp extends ApplicationAdapter {
                         open(before);
                         overlay(back, content);
                     }
-                } else if (overlay == null) {
+                } else if (overlay == null && !already) {
                     open(view.fresh());
                 }
             }
@@ -568,7 +618,7 @@ public final class LauncherApp extends ApplicationAdapter {
     private void sing() {
         FlightView flight = view instanceof FlightView f ? f : null;
         // On the way down the last chord is still heard while the clouds close.
-        boolean playing = flight != null ? flight.landing() && space.fallen() >= 1 : !games.isEmpty();
+        boolean playing = flight != null ? flight.landing() && space.fallen() >= 1 : games.size() > left.size();
         sound.loud(awake && !playing ? launcher.settings().sound / 100f : 0);
         // The other side has a sound of its own only once we are there.
         Ambience now = sound();
@@ -585,7 +635,15 @@ public final class LauncherApp extends ApplicationAdapter {
         Path own = launcher.visudo().skin();
         if (own != null) {
             boolean slim = launcher.visudo().current().slim();
-            jobs.run(() -> Files.readAllBytes(own), bytes -> dress(bytes, slim), message -> { });
+            jobs.run(() -> {
+                byte[] picture = Files.readAllBytes(own);
+                if (picture.length > 24 && picture[23] == 32) {
+                    // Chosen before 0.10.0, when CustomSkinLoader did the rest.
+                    picture = SkinPicture.ready(picture);
+                    launcher.visudo().wear(picture, slim);
+                }
+                return picture;
+            }, bytes -> dress(bytes, slim), message -> { });
         } else if (a == null) {
             scene.avatar.dress(DefaultSkin.draw(), false);
         } else if (a.skinUrl() != null) {
@@ -627,7 +685,7 @@ public final class LauncherApp extends ApplicationAdapter {
                 theme.dispose();
             }
             scale = wanted;
-            theme = new Theme(scale, glass);
+            theme = new Theme(scale, glass, look());
             viewport.setUnitsPerPixel(1 / scale);
         }
         viewport.update(width, height, true);
