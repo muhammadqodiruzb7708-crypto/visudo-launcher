@@ -13,12 +13,15 @@ final class ProcessSession implements GameSession {
     private final String game;
     private final Path log;
     private final Process process;
+    private final boolean direct;
+    private final Arrival arrival = new Arrival();
     private volatile boolean stopped;
 
-    private ProcessSession(String game, Path log, Process process) {
+    private ProcessSession(String game, Path log, Process process, boolean direct) {
         this.game = game;
         this.log = log;
         this.process = process;
+        this.direct = direct;
     }
 
     /** How long the game gets to put its files away after the world is saved. */
@@ -26,25 +29,28 @@ final class ProcessSession implements GameSession {
     /** The game writes this in every version when the player goes back to the title screen. */
     private static final String LEFT = "Stopping singleplayer server as player logged out";
 
-    /** @param world folder of the world to go into, if the game shall be closed when the player leaves it, or null */
-    static GameSession start(String game, List<String> command, Path dir, Path world) throws IOException {
+    /**
+     * @param direct whether the game goes on into a world or a server by itself
+     * @param world folder of the world to go into, if the game shall be closed when the player leaves it, or null
+     */
+    static GameSession start(String game, List<String> command, Path dir, boolean direct, Path world) throws IOException {
         Path log = dir.resolve("visudo-game.log");
         ProcessBuilder b = new ProcessBuilder(command).directory(dir.toFile())
                 .redirectErrorStream(true).redirectOutput(log.toFile());
         // Machine-wide Java options would silently override the settings of the game.
         b.environment().keySet().removeAll(List.of("_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "CLASSPATH"));
-        ProcessSession s = new ProcessSession(game, log, b.start());
-        if (world != null) {
-            Thread t = new Thread(() -> s.watch(world.resolve("session.lock")), "world");
-            t.setDaemon(true);
-            t.start();
-        }
+        ProcessSession s = new ProcessSession(game, log, b.start(), direct);
+        Thread t = new Thread(() -> s.watch(world == null ? null : world.resolve("session.lock")), "world");
+        t.setDaemon(true);
+        t.start();
         return s;
     }
 
     /**
-     * Closes the game once the player has left the world, so that they are back in the launcher and not in the game's
+     * Reads along in the game's log, and closes the game once the player has left the world, so that they are back in the launcher and not in the game's
      * own menu. The log tells when they leave; that everything is saved shows when the game lets go of the world's lock.
+     *
+     * @param lock the lock file of the world, or null when the game stays open afterwards
      */
     private void watch(Path lock) {
         try (RandomAccessFile file = new RandomAccessFile(log.toFile(), "r")) {
@@ -59,16 +65,18 @@ final class ProcessSession implements GameSession {
                 for (int i = 0; i < n; i++) {
                     if (buffer[i] != '\n') {
                         line.append((char) (buffer[i] & 0xff));
-                    } else if (line.indexOf(LEFT) >= 0) {
+                        continue;
+                    }
+                    arrival.read(line.toString());
+                    if (lock != null && line.indexOf(LEFT) >= 0) {
                         while (process.isAlive() && !free(lock)) {
                             Thread.sleep(300);
                         }
                         Thread.sleep(CLOSE_MS);
                         stop();
                         return;
-                    } else {
-                        line.setLength(0);
                     }
+                    line.setLength(0);
                 }
             }
         } catch (IOException e) {
@@ -92,6 +100,16 @@ final class ProcessSession implements GameSession {
     @Override
     public Path log() {
         return log;
+    }
+
+    @Override
+    public Arrival arrival() {
+        return arrival;
+    }
+
+    @Override
+    public boolean direct() {
+        return direct;
     }
 
     @Override

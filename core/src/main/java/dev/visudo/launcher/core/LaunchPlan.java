@@ -18,15 +18,16 @@ import java.util.stream.Collectors;
 /** Builds the command line that starts the game. */
 final class LaunchPlan {
     /** What to open as soon as the game is up. */
-    record Target(String world, String server) {
-        static final Target MENU = new Target(null, null);
+    record Target(String world, String server, String title) {
+        static final Target MENU = new Target(null, null, null);
 
-        static Target world(String folder) {
-            return new Target(folder, null);
+        /** @param title the world's name, which can differ from its folder */
+        static Target world(String folder, String title) {
+            return new Target(folder, null, title);
         }
 
-        static Target server(String address) {
-            return new Target(null, address);
+        static Target server(String address, String title) {
+            return new Target(null, address, title);
         }
     }
 

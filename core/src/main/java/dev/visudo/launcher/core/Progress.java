@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /** State of a running job. Written by worker threads, read by the screen every frame. */
 public final class Progress {
+    private volatile boolean starting;
     private volatile String stage = "";
     private volatile long total;
     private final AtomicLong done = new AtomicLong();
@@ -40,6 +41,15 @@ public final class Progress {
     public float fraction() {
         long all = total;
         return all <= 0 ? -1 : Math.min(1f, (float) done.get() / all);
+    }
+
+    /** Everything is there; only the game itself still has to open. */
+    void starting() {
+        starting = true;
+    }
+
+    public boolean isStarting() {
+        return starting;
     }
 
     public void cancel() {

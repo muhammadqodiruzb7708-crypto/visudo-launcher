@@ -6,7 +6,9 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -31,6 +33,11 @@ public final class Visudo {
         }
     }
 
+    /** A friend's world that is open right now. The texts come from other people and are only ever shown. */
+    public record World(String id, String player, String name, String version, int players) {
+    }
+
+    private static final Pattern CODE = Pattern.compile("[A-Z0-9]{8}");
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
     private static final int MAX_SKIN = 64 * 1024;
@@ -158,6 +165,47 @@ public final class Visudo {
         JsonObject name = new JsonObject();
         name.addProperty("name", account.name());
         return Json.str(call("POST", "/v1/minecraft/confirm", name, key), "minecraft", null);
+    }
+
+    /** Worlds that other players have opened to everybody. */
+    public List<World> worlds() throws IOException, LauncherException {
+        List<World> out = new ArrayList<>();
+        Json.arr(call("GET", "/v1/worlds", null, key()), "worlds").forEach(e -> out.add(world(e.getAsJsonObject())));
+        return out;
+    }
+
+    /** The world with this code. */
+    public World world(String code) throws IOException, LauncherException {
+        String clean = code.strip().toUpperCase(Locale.ROOT);
+        if (!CODE.matcher(clean).matches()) {
+            throw new LauncherException("Kod 8 ta harf va raqamdan iborat.");
+        }
+        return world(call("GET", "/v1/worlds/" + clean, null, key()));
+    }
+
+    private static World world(JsonObject o) {
+        return new World(Json.str(o, "id", ""), Json.str(o, "player", ""), Json.str(o, "name", ""), Json.str(o, "version", ""),
+                (int) Json.num(o, "players", 0));
+    }
+
+    /** Opens the profile on the server first when it was made without one. */
+    private String key() throws IOException, LauncherException {
+        if (!online()) {
+            throw new LauncherException("Visudo serveri hali ochilmagan.");
+        }
+        if (current == null) {
+            throw new LauncherException("Avval Visudo profilini oching.");
+        }
+        return send(null).key();
+    }
+
+    /**
+     * What the tunnel needs to open the player's own world, or to join one of somebody else.
+     *
+     * @param world the world to join, or null
+     */
+    Tunnel.Plan plan(String name, String version, Share share, String world) throws IOException, LauncherException {
+        return new Tunnel.Plan(server, key(), name, version, share == Share.ALL, world, world == null ? 0 : Tunnel.freePort());
     }
 
     /** Forgets the profile on this device; on the server it stays. */

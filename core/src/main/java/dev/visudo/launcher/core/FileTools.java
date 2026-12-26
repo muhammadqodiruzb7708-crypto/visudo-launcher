@@ -107,4 +107,13 @@ final class FileTools {
         });
         return sum[0];
     }
+
+    /** True for a file written within the last hours. */
+    static boolean fresh(Path file, int hours) throws IOException {
+        if (!Files.isRegularFile(file)) {
+            return false;
+        }
+        long age = System.currentTimeMillis() - Files.getLastModifiedTime(file).toMillis();
+        return age >= 0 && age < hours * 3600_000L;
+    }
 }
