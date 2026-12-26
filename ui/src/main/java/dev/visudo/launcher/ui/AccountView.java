@@ -1,13 +1,13 @@
 package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.BuildInfo;
 import dev.visudo.launcher.core.LauncherException;
+import dev.visudo.launcher.core.Progress;
 import dev.visudo.launcher.core.Visudo;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -45,6 +45,9 @@ final class AccountView extends View {
         Account account = app.launcher.accounts().current();
         microsoft(list, account);
         visudo(list, app.launcher.visudo().current());
+        if (app.launcher.owner().unlocked()) {
+            owner(list);
+        }
         offline(list, account);
         root.add(app.scroll(list)).grow();
     }
@@ -111,6 +114,66 @@ final class AccountView extends View {
             }, app::fail))).size(150, 42).padLeft(8);
         }
         row.add(app.button("...", t.normal, () -> more(p))).size(50, 42).padLeft(8);
+    }
+
+    // --- the launcher's owner ---
+
+    private void askCode() {
+        app.overlay(app::closeOverlay, p -> {
+            Theme t = app.theme();
+            p.add(app.label("Admin kodi", t.title, Theme.TEXT)).left().padBottom(8).row();
+            TextField field = new TextField("", t.field);
+            field.setPasswordMode(true);
+            field.setPasswordCharacter('*');
+            p.add(field).width(440).height(44).padBottom(14).row();
+            Table line = new Table();
+            line.add(app.button("Bekor qilish", t.normal, app::closeOverlay)).width(160).height(44).padRight(8);
+            line.add(app.button("Ochish", t.primary, () -> {
+                String code = field.getText();
+                Gdx.input.setOnscreenKeyboardVisible(false);
+                app.say("Tekshirilmoqda...", Theme.TEXT);
+                app.jobs.run(() -> app.launcher.owner().unlock(code), good -> {
+                    if (good) {
+                        app.closeOverlay();
+                        app.rebuild();
+                        fetch();
+                    } else {
+                        app.say("Kod to'g'ri kelmadi.", Theme.BAD);
+                    }
+                }, app::fail);
+            })).width(160).height(44);
+            p.add(line).right();
+        });
+    }
+
+    /** Says openly whether the mod is on: its owner should never have to guess. */
+    private void owner(Table list) {
+        Theme t = app.theme();
+        String have = app.launcher.owner().title();
+        boolean on = app.launcher.settings().owner;
+        Table row = card(list, Icons.KEY, "Mening modim", (have == null ? "Hali yuklanmagan" : have) + (on
+                ? " · yoniq: faqat o'z olamlaringizda ochiladi, serverda va do'stlar bilan ochilmaydi. O'zi yangilanadi."
+                : " · o'chiq"));
+        row.add(app.button(on ? "O'chirish" : "Yoqish", on ? t.normal : t.primary, () -> {
+            app.launcher.settings().owner = !on;
+            app.jobs.run(() -> {
+                app.launcher.saveSettings();
+                return null;
+            }, x -> { }, app::fail);
+            app.rebuild();
+        })).size(130, 42).left();
+        row.add(app.button("Yangilash", t.normal, this::fetch)).size(130, 42).padLeft(8);
+        row.add(app.button("Qulflash", t.normal, () -> app.jobs.run(() -> {
+            app.launcher.owner().lock();
+            return null;
+        }, x -> app.rebuild(), app::fail))).size(130, 42).padLeft(8);
+    }
+
+    private void fetch() {
+        app.jobs.run(() -> app.launcher.owner().update(true, new Progress()), fresh -> {
+            app.rebuild();
+            app.say(fresh ? "Mod yangilandi." : "Eng yangi versiyasi turibdi.", Theme.GOOD);
+        }, app::fail);
     }
 
     private void offline(Table list, Account account) {
@@ -219,6 +282,9 @@ final class AccountView extends View {
             if (p.key() != null) {
                 panel.add(app.button("Kalitni ko'rsatish", t.line, () -> showKey(p.key()))).width(400).height(44).padBottom(6).row();
             }
+            if (app.launcher.owner().exists() && !app.launcher.owner().unlocked()) {
+                panel.add(app.button("Admin kodi", t.line, this::askCode)).width(400).height(44).padBottom(6).row();
+            }
             panel.add(app.button("Shu qurilmadan chiqish", t.line, () -> Dialogs.confirm(app, "Chiqilsinmi?", p.key() == null
                     ? "Bu profil faqat shu qurilmada saqlangan: ism va skin o'chadi." : "Qaytib kirish uchun kalitingiz kerak bo'ladi.",
                     "Chiqish", () -> leave(false)))).width(400).height(44).padBottom(6).row();
@@ -269,27 +335,12 @@ final class AccountView extends View {
                 throw new LauncherException("Bu fayl skin uchun juda katta.");
             }
             byte[] picture = Files.readAllBytes(file);
-            return app.launcher.visudo().wear(picture, thinArms(picture));
+            return app.launcher.visudo().wear(SkinPicture.ready(picture), SkinPicture.thinArms(picture));
         }, p -> {
             refresh();
             app.say("Skin kiyildi. Qo'llar noto'g'ri ko'rinsa, \"Qo'l\" tugmasini bosing.", Theme.GOOD);
             send();
         }, app::fail);
-    }
-
-    /** Skins with thin arms leave a strip next to the arm empty. */
-    private static boolean thinArms(byte[] picture) throws LauncherException {
-        Pixmap p;
-        try {
-            p = new Pixmap(picture, 0, picture.length);
-        } catch (RuntimeException e) {
-            throw new LauncherException("Bu rasmni ochib bo'lmadi. Skin 64x64 o'lchamli PNG bo'lishi kerak.", e);
-        }
-        try {
-            return p.getWidth() == 64 && p.getHeight() == 64 && (p.getPixel(54, 24) & 255) == 0;
-        } finally {
-            p.dispose();
-        }
     }
 
     /** Takes the news to the server without keeping the player waiting; it is tried again at every start of the game. */

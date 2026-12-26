@@ -2,6 +2,21 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-26, 0.10.0
+
+- **Ko'rinish**: `Look` (core) tanlovlar, `LookView` oynasi, `LauncherApp.dress()` hammasini qo'llaydi. Hayvonlar `Pet` dan: `Patrick` va `Critter`; ovozlari `Voices` da kod bilan yasaladi, o'yinchining fayli `Clip` orqali (4 s gacha). Osmonlar `OpenSky`, o'rindiqlar `Furniture`. Tanish anime qahramonlari chizilmagan va mem yozuvlari olinmagan (huquqi boshqalarniki), o'rniga "O'z rasmim" va o'z ovozi bor.
+- **Portlash**: tuynuk bosilganda `u_blast` to'lqini o'tni yotqizadi, somon uchadi, `Ambience` da bo'ron ko'tariladi, 3 s atrofida hammasi qaytadi.
+- **Tez chiqish**: `Way.leave()` olamdan chiqishda oynani darrov yashiradi, o'yin orqada saqlab yopiladi; `Launcher.settle()` keyingi o'yindan oldin shuni kutadi. Telefonda `LeavingView`.
+- **Uzoq ufq**: `Horizon` Distant Horizons'ni qo'yadi va bir marta sozlaydi, o'yinchi o'yinda o'zgartirgani qoladi.
+- **Skinlar**: `EntryMod` o'rnida `Inside`: `visudo-entry.jar` endi `<ildiz>/parts` da, yuklovchiga `-Dfabric.addMods` / `-Dloader.addMods` bilan aytiladi. `Skins` skinni fayldan (o'ziniki) yoki Visudo serveridan (boshqalarniki, `cache/skins` da qoladi) oladi, `Wardrobe` kiydiradi: 1.20.1 gacha rasm xaritasi, 1.20.2+ `PlayerSkin` yozuvi (plash saqlanadi), 26.4+ `ExternalTextureProvider`. Launcher o'zi qo'ygan CustomSkinLoader'ni olib tashlaydi (o'yinchi qo'yganiga tegmaydi). `SkinPicture` eski 64x32 skinni o'giradi.
+- **Egasining modi**: `Owner`. Yig'ishda `visudoOwner` (Gradle xossasi) berilmasa, bu qism umuman yo'q. Qoidalari `AGENTS.md` da.
+
+Tekshirildi (Linux, demo, haqiqiy o'yin): o'z skini 1.20.1, 1.21.1, 1.21.11, 26.4.1 da va serverdan kelgan ingichka qo'lli skin 1.21.11 da ekranda ko'rindi. Chiqish: oyna 118-140 ms da yo'qoldi, dastur 0.9-1.3 s da yopildi (to'rttala versiya). Egasining modi 1.21.11 da `parts` dan yuklandi. Android 11 emulyatorida menyu, Ko'rinish oynasi va kod oynasi ishladi.
+
+Olamga kirish: `MetaspaceSize` 0.5-0.8 s berdi, boshqa Java bayroqlari, C2ME va ScalableLux aniq foyda bermadi (23 s dan, videokartasiz 2 yadroda).
+
+**Tekshirilmadi:** haqiqiy telefon, Windows va macOS; hayvon ovozlari quloq bilan; Distant Horizons'ning FPS i haqiqiy videokartada; Quilt'da `loader.addMods`; ikki o'yinchi bir-birining skinini ko'rishi (ikkita akkaunt kerak); GitHub'dan yangilanishning o'zi (sinovda javob soxta edi, bu yerdan GitHub API yopiq).
+
 ## Claude, `ai/launcher-core`, 2026-12-26, 0.9.0
 
 - **Yo'qolgan ovoz** (egasi telefonda ko'rgan: Patrickning ovozi qo'shilgach musiqa va shamol yo'qolgan). Emulyatorda takrorlanmadi. Shubhali joylar olib tashlandi: Patrick endi alohida `SoundPool` orqali emas, `Ambience` ning o'zi ichida yangraydi (mp3 ni JLayer o'qiydi); telefonda `PhoneSpeaker` libGDX'nikining o'rnida, karnay olib qo'yilsa (naushnik, qo'ng'iroq) sezadi va 1.5 s dan keyin qayta ochadi; libGDX'niki shunda abadiy kutib qolar edi. O'yinchining o'z musiqasi yangrasa, menyu jim bo'lmaydi, faqat tabiat ovozi qoladi.
