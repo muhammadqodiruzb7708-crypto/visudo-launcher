@@ -6,7 +6,8 @@ Minecraft: Java Edition uchun bepul launcher. Java 17+, libGDX. Windows, Linux, 
 
 ## Nima qiladi
 
-- **Bosh menyu**: osmonda qora tuynuk, oldinda sap-sariq dala, toshga sanchilgan qadimiy qilich. O'yinchi skameykada quyoni Patrick bilan o'tiradi; Patrickni bossangiz, ovoz chiqarib sakraydi va kuladi. Sahna soatga qarab o'zgaradi (tong, kun, shom, tun), personaj o'yinchining skinini kiyadi. Musiqa va shamol ham kodda yaratiladi, yozib olingan ovoz yo'q. Uzoqda ba'zan kimdir turadi, qarasangiz yo'qoladi.
+- **Bosh menyu**: osmonda qora tuynuk, oldinda sap-sariq dala, toshga sanchilgan qadimiy qilich. O'yinchi skameykada quyoni Patrick bilan o'tiradi; Patrickni bossangiz, ovoz chiqarib sakraydi va kuladi. Sahna soatga qarab o'zgaradi (tong, kun, shom, tun), personaj o'yinchining skinini kiyadi. Qora tuynukni bossangiz, undan to'lqin tarqaladi, qilichni bossangiz jaranglaydi. Uzoqda ba'zan kimdir turadi, qarasangiz yo'qoladi.
+- **Ovoz**: har bir oynaning o'z musiqasi bor: dalada shamol, kunduzi qushlar, kechasi chirildoqlar, olamlarda organ, xonalarda gulxan, serverlarda uzoq signallar. Har bir sayyoraning o'z kuyi bor, u olamning raqamidan kelib chiqadi. Hammasi kodda yaratiladi, faqat Patrickning ovozi yozib olingan.
 - **Olamlar**: quyosh sistemasi. Har bir olam o'z nomi bilan aylanadigan yer sayyorasi, bosilsa yaqinlashadi va ochiladi.
 - **To'g'ridan-to'g'ri kirish**: "Davom etish", "Yangi olam" va "Serverga kirish" Minecraft menyusini ochmasdan ichkariga kiritadi, olamdan chiqilganda launcher qaytadi (1.20 va yangi versiyalar). O'yin yuklanayotganda sayyora yaqinlashadi, telefonda bulutlar orasidan tushasiz. Serverdan chiqilganda ham launcher qaytadi (Fabric yoki Quilt bilan, 1.14.4+). Olam ochilgach, kamera osmondan tushib, personaj atrofida aylanadi va uning ko'ziga kiradi (Fabric yoki Quilt bilan, 1.14.4+).
 - **Barcha versiyalar**: Mojang ro'yxatidan. Kerakli Java ham o'zi yuklanadi.
@@ -40,6 +41,7 @@ gradle build                 # testlar va desktop/build/dist/visudo-launcher-<ve
 gradle :desktop:run          # ishga tushirish
 gradle :desktop:appImage     # ichida Java bor dastur (shu tizim uchun)
 gradle :desktop:windowsSetup # VisudoLauncher-Setup.exe, istalgan tizimda yig'iladi (NSIS kerak)
+gradle :desktop:linuxPackages # VisudoLauncher-x86_64.AppImage va visudo-launcher_amd64.deb (Linux'da, mksquashfs va dpkg-deb kerak)
 gradle :android:assembleRelease     # .apk, Android SDK (ANDROID_HOME) va git kerak
 gradle :core:smoke -Pdemo=true -Pgame=1.21.11   # haqiqiy o'yinni demo rejimida ochib ko'rish
 ```
@@ -52,10 +54,10 @@ Sozlamalar: `-Dvisudo.home=<papka>` ma'lumotlar joyi, `-Dvisudo.hour=20` sahna s
 
 - `core`: o'yinni yuklash va ochish, dunyolar, serverlar, Modrinth, login. Ekranga bog'liq emas, testlari bor.
 - `ui`: menyu, 3D sahna, ekranlar (libGDX). Sahna va skin kodda chizilgan, o'yindan hech narsa olinmagan. Logo egasiniki (`desktop/src/tools/logo`, matn ko'rinishida).
-- `desktop`: Windows, Linux va macOS uchun ishga tushirish, belgi va Windows o'rnatuvchisi.
+- `desktop`: Windows, Linux va macOS uchun ishga tushirish, belgi, Windows o'rnatuvchisi, Linux uchun AppImage va deb. Do'st yuborgan `visudo://` havolasi launcherni ochadi, launcher ochiq bo'lsa o'shaning o'ziga boradi.
 - `mod`: o'yin ichidagi kichik modimiz, olamga kirish kamerasi, serverdan chiqqanda launcherga qaytish, olamni o'zi LAN'ga ochish va FPS o'lchovi. Bitta fayl hamma versiyaga tushadi, o'yin kodi kerak emas. `core` uni o'z ichida olib yuradi.
 - `server`: Visudo serveri (skinlar, uzoqdagi olamlar, xonalar, havola sahifalari), Cloudflare Worker (JavaScript). Testlari: `node --test` (shu papkada, Node 22+).
 - `android`: telefon uchun ishga tushirish.
 - `engine`: o'yinni telefonda ochadigan qism, Amethyst-Android asosida. Litsenziyasi alohida: LGPL-3.0 ([engine/README.md](engine/README.md)).
 
-Protokol jadvali: [PrismarineJS/minecraft-data](https://github.com/PrismarineJS/minecraft-data) (MIT). Shriftlar: Pixelify Sans, Manrope (OFL). Belgilar: Lucide (ISC).
+Protokol jadvali: [PrismarineJS/minecraft-data](https://github.com/PrismarineJS/minecraft-data) (MIT). Shriftlar: Pixelify Sans, Manrope (OFL). Belgilar: Lucide (ISC). Patrickning ovozini o'qish: JLayer (LGPL). AppImage boshlovchisi: [type2-runtime](https://github.com/AppImage/type2-runtime) (MIT).

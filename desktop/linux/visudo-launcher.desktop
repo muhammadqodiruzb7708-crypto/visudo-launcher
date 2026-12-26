@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Visudo Launcher
+Comment=Bepul Minecraft: Java Edition launcheri
+Comment[en]=Free launcher for Minecraft: Java Edition
+Exec=visudo-launcher %u
+Icon=visudo-launcher
+Categories=Game;
+Keywords=minecraft;visudo;
+MimeType=x-scheme-handler/visudo;
+StartupWMClass=Visudo Launcher
+Terminal=false

@@ -2,6 +2,17 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-26, 0.9.0
+
+- **Yo'qolgan ovoz** (egasi telefonda ko'rgan: Patrickning ovozi qo'shilgach musiqa va shamol yo'qolgan). Emulyatorda takrorlanmadi. Shubhali joylar olib tashlandi: Patrick endi alohida `SoundPool` orqali emas, `Ambience` ning o'zi ichida yangraydi (mp3 ni JLayer o'qiydi); telefonda `PhoneSpeaker` libGDX'nikining o'rnida, karnay olib qo'yilsa (naushnik, qo'ng'iroq) sezadi va 1.5 s dan keyin qayta ochadi; libGDX'niki shunda abadiy kutib qolar edi. O'yinchining o'z musiqasi yangrasa, menyu jim bo'lmaydi, faqat tabiat ovozi qoladi.
+- `Ambience.Place`: har bir oynaning akkordlari, cholg'usi, ritmi va shovqinlari. Yangi oyna qo'shilsa, `View.place()` ni bering. Sayyora kuyi `Ambience.sing` da, urug'i `Space.Planet.seed`. Kuylar o'zimizniki, hech qaysi film yoki o'yin musiqasidan olinmasin.
+- `Sky`: tuynuk qaytadan yozildi. Nur 46 qadamda egiladi (Schwarzschild), disk shundan o'zi chiqadi. Oldingi xatolar: diskning o'rtasida siniq, bir tomoni kesilgan, halqa bilan nur orasida kir bo'shliq, 1000 soniyada sakrash, qora shar ustida uchib yuradigan donalar.
+- `desktop`: `Single` (bitta papkada bitta launcher, ikkinchisi havolani birinchisiga beradi; port va kalit `open.txt` da, faqat egasi o'qiydi), `linux.gradle`, `LinuxDesktop` (AppImage o'zini dasturlar menyusiga yozadi).
+
+Tekshirildi: Android 11 emulyatorida ovoz kanali Patrick 6 marta bosilgach, orqaga o'tib qaytgach va ekran o'chib yongach ishladi. Har bir oynaning ovozi WAV da tahlil qilindi. AppImage va deb Ubuntu 24.04 da ochildi, AppImage'dan haqiqiy o'yin (demo, 26.4.1) olamgacha bordi, havola ochiq launcherga yetdi. Exe Wine'da o'rnatildi, `visudo://` ro'yxatga yozildi va ishladi. Kutubxonalar glibc 2.17 dan yangisini so'ramaydi.
+
+**Tekshirilmadi:** haqiqiy telefonda ovoz, ovozning o'zi quloq bilan (men eshitolmayman), haqiqiy Windows, boshqa Linux distributivlari, Wayland, kuchsiz telefonda yangi tuynukning FPS i.
+
 ## Claude, `ai/launcher-core`, 2026-12-26, 0.8.0
 
 - **Xonalar**: `Rooms` (server bilan gaplashadi, `rooms.json`), `RoomFiles` (olamni 1 MB li bo'laklarga bo'ladi, faqat o'zgarganini yuboradi), `Launcher.enterRoom/hostRoom/saveRooms`, `RoomsView`. Serverda `Room` Durable Object: `lease` olgan o'yinchigina yozadi, qolganlar `guest` bo'lib `Tunnel` orqali kiradi. Olam `saves/visudo-room-<kod>` da, Olamlar ro'yxatida ko'rinmaydi. Berishdan oldin `level.dat` dan `Player` va `singleplayer_uuid` olib tashlanadi (`Nbt.strip`, qolgan baytlar o'zgarmaydi), shunda keyingi o'yinchi avvalgisining narsalari bilan uyg'onmaydi.

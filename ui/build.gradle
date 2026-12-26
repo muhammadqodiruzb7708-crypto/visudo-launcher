@@ -2,6 +2,8 @@ dependencies {
     api project(':core')
     api "com.badlogicgames.gdx:gdx:$gdxVersion"
     api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    // Reads Patrick's voice (LGPL). The desktop part of libGDX brings the same file; Android would not have it.
+    implementation "com.badlogicgames.jlayer:jlayer:1.0.1-gdx"
 }
 
 // The fonts (SIL Open Font License) and the icons (ISC) are fetched once from where they are published and checked by

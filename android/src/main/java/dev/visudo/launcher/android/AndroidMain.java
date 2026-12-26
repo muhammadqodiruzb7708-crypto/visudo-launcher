@@ -5,7 +5,9 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.database.Cursor;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -19,6 +21,7 @@ import dev.visudo.launcher.core.Launcher;
 import dev.visudo.launcher.core.Os;
 import dev.visudo.launcher.ui.LauncherApp;
 import dev.visudo.launcher.ui.Platform;
+import dev.visudo.launcher.ui.Speaker;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
@@ -114,8 +117,20 @@ public final class AndroidMain extends AndroidApplication {
         }
 
         @Override
+        public Speaker speaker(int rate) {
+            return new PhoneSpeaker(rate);
+        }
+
+        /** Counts who is playing something long: we are always one of them. */
+        @Override
         public boolean playsMusic() {
-            return ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
+            int others = -1;
+            for (AudioPlaybackConfiguration one : ((AudioManager) getSystemService(AUDIO_SERVICE)).getActivePlaybackConfigurations()) {
+                if (one.getAudioAttributes().getUsage() == AudioAttributes.USAGE_MEDIA) {
+                    others++;
+                }
+            }
+            return others > 0;
         }
 
         @Override

@@ -77,6 +77,7 @@ tasks.register('appImage', Exec) {
 }
 
 apply from: 'windows.gradle'
+apply from: 'linux.gradle'
 
 def javaLauncher() {
     return "${System.getProperty('java.home')}/bin/jpackage"

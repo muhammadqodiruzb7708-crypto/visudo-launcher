@@ -16,12 +16,13 @@
 2. [ ] `mod`: qo'shilgan resurspakni o'yinda o'zi yoqadi
 3. [ ] Modrinth yig'malari (.mrpack)
 4. [ ] CurseForge
-5. [ ] macOS va Linux uchun o'rnatuvchi (dmg, deb)
+5. [ ] macOS uchun o'rnatuvchi (dmg, Mac kompyuterda yig'iladi), Linux uchun ARM (aarch64)
 6. [ ] Rus va ingliz tillari
 7. [ ] Kompyuterda skinni fayl oynasidan tanlash (hozir sudrab tashlanadi), plash (cape)
 
 ## Tugagan
 
+- [x] Har bir oynaning o'z ovozi, yangi qora tuynuk, Linux uchun AppImage va deb, kompyuterda `visudo://` havolalari (0.9.0)
 - [x] Xonalar, brauzer orqali bir bosishda kirish, Patrickning ovozi va kulgisi, olamni o'zi LAN'ga ochish (0.8.0)
 - [x] Menyuda musiqa va shamol, serverdan chiqqanda qaytish, tasvir aniqligi FPS ga qarab, modlar to'plamini havola bilan yuborish (0.7.0)
 - [x] Qora tuynuk sahnasi, quyosh sistemasi, qora shisha, logo, kirish animatsiyasi, Visudo MQAH tugmalari, uzoqdagi LAN olamlari (0.6.0)
