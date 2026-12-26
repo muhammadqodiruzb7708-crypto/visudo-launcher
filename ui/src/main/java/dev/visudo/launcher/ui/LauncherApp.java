@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
@@ -44,6 +45,7 @@ public final class LauncherApp extends ApplicationAdapter {
     private final float fixedHour;
     private final List<GameSession> games = new ArrayList<>();
     private Scene scene;
+    Space space;
     private Glass glass;
     private Stage stage;
     private ScreenViewport viewport;
@@ -55,7 +57,12 @@ public final class LauncherApp extends ApplicationAdapter {
     private Consumer<Table> overlayContent;
     private Runnable overlayBack;
     private Label toast;
-    private final Table[] names = new Table[2];
+    private final List<Table> names = new ArrayList<>();
+    /** On the other side of the black hole. */
+    private boolean through;
+    /** Covers the picture while it changes from one side to the other. */
+    private Image shade;
+    private float dark;
     private final Vector3 place = new Vector3();
     private float watch;
     private float measured;
@@ -72,6 +79,7 @@ public final class LauncherApp extends ApplicationAdapter {
     @Override
     public void create() {
         scene = new Scene(fixedHour);
+        space = new Space(scene.sky);
         glass = new Glass();
         viewport = new ScreenViewport();
         stage = new Stage(viewport);
@@ -88,7 +96,12 @@ public final class LauncherApp extends ApplicationAdapter {
             @Override
             public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 if (overlay == null && event.getTarget() == stage.getRoot()) {
-                    scene.tap(x / stage.getWidth() * 2 - 1, y / stage.getHeight() * 2 - 1);
+                    float px = x / stage.getWidth() * 2 - 1;
+                    float py = y / stage.getHeight() * 2 - 1;
+                    if (!through) {
+                        scene.tap(px, py);
+                    }
+                    view.tapped(px, py);
                 }
                 if (!(event.getTarget() instanceof TextField)) {
                     stage.setKeyboardFocus(null);
@@ -109,7 +122,17 @@ public final class LauncherApp extends ApplicationAdapter {
             view.closed();
         }
         view = next;
-        scene.go(next.shot());
+        if (next.space()) {
+            // The hole swallows the field first; see travel().
+            scene.dive(!through);
+        } else {
+            scene.dive(false);
+            scene.go(next.shot());
+            if (through) {
+                through = false;
+                dark = 1;
+            }
+        }
         overlay = null;
         overlayContent = null;
         rebuild();
@@ -124,6 +147,10 @@ public final class LauncherApp extends ApplicationAdapter {
         }
     }
 
+    View view() {
+        return view;
+    }
+
     void home() {
         open(new HomeView(this));
     }
@@ -132,7 +159,7 @@ public final class LauncherApp extends ApplicationAdapter {
         if (overlayBack != null) {
             overlayBack.run();
         } else if (overlay == null && !(view instanceof HomeView)) {
-            home();
+            view.back();
         }
     }
 
@@ -142,15 +169,27 @@ public final class LauncherApp extends ApplicationAdapter {
         Label message = toast != null && toast.getStage() != null ? toast : null;
         clearStage();
         overlay = null;
-        names[0] = nameTag(playerName(), Theme.TEXT);
-        names[1] = nameTag(Patrick.NAME, Theme.GOLD);
+        shade = new Image(theme.white);
+        shade.setFillParent(true);
+        shade.setTouchable(Touchable.disabled);
+        shade.setVisible(false);
+        stage.addActor(shade);
+        names.clear();
+        if (view.space()) {
+            for (Space.Planet p : space.planets()) {
+                names.add(nameTag(p.name(), p.kind() == Space.Kind.EMPTY ? Theme.GOLD : Theme.TEXT));
+            }
+        } else {
+            names.add(nameTag(playerName(), Theme.TEXT));
+            names.add(nameTag(Patrick.NAME, Theme.GOLD));
+        }
         for (Table name : names) {
             stage.addActor(name);
         }
         root = new Table();
         root.setFillParent(true);
         stage.addActor(root);
-        if (view instanceof HomeView) {
+        if (view.open()) {
             view.build(root);
         } else {
             // Inner screens lie on one pane of glass; the scene stays visible around it.
@@ -169,6 +208,24 @@ public final class LauncherApp extends ApplicationAdapter {
         }
         if (message != null) {
             stage.addActor(message);
+        }
+    }
+
+    /** Brings the picture through the black hole, and hides the seam. */
+    private void travel(float dt) {
+        if (view.space() && !through && scene.dive() >= 1) {
+            through = true;
+            scene.dive(false);
+            dark = 1;
+        }
+        dark = Math.max(0, dark - dt * 1.6f);
+        float white = through ? space.fallen() : 0;
+        float black = through ? dark : Math.max(dark, MathUtils.clamp((scene.dive() - 0.7f) / 0.3f, 0, 1));
+        shade.setVisible(white > 0 || black > 0);
+        if (white > 0) {
+            shade.setColor(0.93f, 0.95f, 0.98f, white);
+        } else {
+            shade.setColor(0, 0, 0, black);
         }
     }
 
@@ -193,9 +250,15 @@ public final class LauncherApp extends ApplicationAdapter {
 
     /** Keeps the names above the heads while the camera and the figures move. */
     private void placeNames() {
-        for (int i = 0; i < names.length; i++) {
-            scene.nameOf(i == 1, place);
-            Table tag = names[i];
+        for (int i = 0; i < names.size(); i++) {
+            if (view.space() != through) {
+                place.z = 0;
+            } else if (through) {
+                space.nameOf(i, place);
+            } else {
+                scene.nameOf(i == 1, place);
+            }
+            Table tag = names.get(i);
             tag.setVisible(place.z > 0.02f);
             tag.getColor().a = place.z;
             tag.setPosition(place.x * stage.getWidth() - tag.getWidth() / 2, place.y * stage.getHeight());
@@ -397,8 +460,6 @@ public final class LauncherApp extends ApplicationAdapter {
         String notice = launcher.takeNotice();
         if (notice != null) {
             say(notice, Theme.GOLD);
-        } else {
-            say("Minecraft " + session.game() + " ochilmoqda, oynasi birozdan keyin chiqadi.", Theme.GOOD);
         }
     }
 
@@ -408,12 +469,24 @@ public final class LauncherApp extends ApplicationAdapter {
             return;
         }
         watch = 0;
+        String code = launcher.takeCode();
+        if (code != null) {
+            say("Olamingiz do'stlarga ochildi. Kod: " + code, Theme.GOOD);
+        }
         for (Iterator<GameSession> it = games.iterator(); it.hasNext(); ) {
             GameSession g = it.next();
             if (!g.running()) {
                 it.remove();
+                platform.front();
                 if (g.problem() != null) {
                     Dialogs.crashed(this, g);
+                    if (view.space()) {
+                        View before = view.fresh();
+                        Runnable back = overlayBack;
+                        Consumer<Table> content = overlayContent;
+                        open(before);
+                        overlay(back, content);
+                    }
                 } else if (overlay == null) {
                     open(view.fresh());
                 }
@@ -479,7 +552,7 @@ public final class LauncherApp extends ApplicationAdapter {
 
     /**
      * Keeps the menu smooth on slow phones: when it cannot hold about 40 pictures a second for a while, the scene first
-     * goes without its mirror in the lake, then is drawn a little coarser. The text above it stays sharp.
+     * goes without the far grass, then is drawn a little coarser. The text above it stays sharp.
      */
     private void ease(float dt) {
         measured += dt;
@@ -489,8 +562,8 @@ public final class LauncherApp extends ApplicationAdapter {
         }
         // The first seconds, while everything is loaded, say nothing.
         if (warm && frames / measured < 40) {
-            if (scene.mirrored()) {
-                scene.mirrored(false);
+            if (scene.rich()) {
+                scene.rich(false);
             } else {
                 glass.coarse();
             }
@@ -509,9 +582,17 @@ public final class LauncherApp extends ApplicationAdapter {
         if (w == 0 || h == 0) {
             return;
         }
-        scene.update(dt, Gdx.input.getX() * 2f / w - 1, 1 - Gdx.input.getY() * 2f / h);
-        glass.behind(scene, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        float x = Gdx.input.getX() * 2f / w - 1;
+        float y = 1 - Gdx.input.getY() * 2f / h;
+        if (through) {
+            space.update(dt, x, y);
+        } else {
+            scene.update(dt, x, y);
+        }
+        glass.behind(through ? space : scene, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         watchGames(dt);
+        view.frame(dt);
+        travel(dt);
         placeNames();
         stage.act(dt);
         stage.draw();
@@ -521,6 +602,7 @@ public final class LauncherApp extends ApplicationAdapter {
     public void dispose() {
         stage.dispose();
         scene.dispose();
+        space.dispose();
         glass.dispose();
         theme.dispose();
     }

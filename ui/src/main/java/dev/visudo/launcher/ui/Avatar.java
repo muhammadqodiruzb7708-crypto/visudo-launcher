@@ -13,6 +13,7 @@ final class Avatar implements Disposable {
     /** Height of the bench the figure sits on. */
     static final float SEAT = 0.46f;
     private static final float WAVE_SECONDS = 1.9f;
+    private static final float STROKE_SECONDS = 7;
 
     private Texture skin;
     private Boxes head;
@@ -32,6 +33,9 @@ final class Avatar implements Disposable {
     private float sitting = 1;
     /** How far the hand is on its way along the rabbit's back, 0..1. */
     private float stroke;
+    /** The hand lies still on the rabbit; when somebody taps him he is stroked for this many seconds more. */
+    private float strokes;
+    private float active;
 
     Avatar() {
         dress(DefaultSkin.draw(), false);
@@ -73,10 +77,14 @@ final class Avatar implements Disposable {
         }
     }
 
+    void stroke() {
+        strokes = STROKE_SECONDS;
+    }
+
     /**
      * @param lookX where the pointer is relative to the figure, -1 left .. 1 right
      * @param lookY -1 down .. 1 up
-     * @param calm 0 while somebody moves the pointer, up to 1 when nobody has for a while: then the rabbit is more interesting
+     * @param calm 0 while somebody moves the pointer, up to 1 when nobody has for a while: then it looks around, or at the rabbit it strokes
      * @param stand true to get up and show the whole skin
      */
     void update(float dt, float lookX, float lookY, float calm, boolean stand) {
@@ -85,19 +93,21 @@ final class Avatar implements Disposable {
         float ease = 1 - (float) Math.exp(-5 * dt);
         sitting += ((stand ? 0 : 1) - sitting) * ease;
         float rabbit = calm * sitting;
-        yaw += (MathUtils.lerp(MathUtils.clamp(lookX, -1, 1) * 46, -34, rabbit) - yaw) * ease;
-        pitch += (MathUtils.lerp(MathUtils.clamp(-lookY, -1, 1) * 24, 17, rabbit) - pitch) * ease;
+        yaw += (MathUtils.lerp(MathUtils.clamp(lookX, -1, 1) * 46, MathUtils.lerp(5 + MathUtils.sin(time * 0.23f) * 16, -34, active), rabbit) - yaw) * ease;
+        pitch += (MathUtils.lerp(MathUtils.clamp(-lookY, -1, 1) * 24, MathUtils.lerp(-4, 17, active), rabbit) - pitch) * ease;
         turn += ((stand ? -14 + MathUtils.sin(time * 0.45f) * 26 : -7) - turn) * ease;
         // Forward slowly with the fur, then back a little above it.
         float phase = time * 0.42f % 1;
         stroke = phase < 0.62f ? phase / 0.62f : 1 - (phase - 0.62f) / 0.38f;
-        stroke = stroke * stroke * (3 - 2 * stroke);
+        strokes -= dt;
+        active += ((strokes > 0 ? 1 : 0) - active) * (1 - (float) Math.exp(-3 * dt));
+        stroke = MathUtils.lerp(0.62f, stroke * stroke * (3 - 2 * stroke), active);
     }
 
     /** 0..1: how hard the hand presses on the rabbit right now. */
     float petting() {
         float phase = time * 0.42f % 1;
-        return sitting * (phase < 0.62f ? MathUtils.sin(phase / 0.62f * MathUtils.PI) : 0);
+        return active * sitting * (phase < 0.62f ? MathUtils.sin(phase / 0.62f * MathUtils.PI) : 0);
     }
 
     /** Height of the top of the head, for the name above it. */
@@ -132,7 +142,7 @@ final class Avatar implements Disposable {
             k = k * k * (3 - 2 * k);
         }
         // The hand strokes from the rabbit's forehead to its back.
-        float lift = time * 0.42f % 1 >= 0.62f ? 7 : 0;
+        float lift = time * 0.42f % 1 >= 0.62f ? 7 * active : 0;
         float petX = MathUtils.lerp(-24, 12, stroke) * rest;
         float petZ = -(78 + lift + MathUtils.sin(stroke * MathUtils.PI) * 4) * rest;
         rightArm.draw(shader, base, tmp, (petX - swing * (1 - rest)) * (1 - k), 0,

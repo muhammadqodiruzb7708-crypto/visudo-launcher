@@ -110,7 +110,7 @@ final class Voxels {
                         if (next < 0 ? f != 0 : blocks[next] != Blocks.AIR) {
                             continue;
                         }
-                        face(v, x, y, z, f, Blocks.KINDS[b][f == 0 ? 0 : f == 1 ? 2 : 1], b == Blocks.LAMP, scale, atX, atY, atZ);
+                        face(v, x, y, z, f, Blocks.KINDS[b][f == 0 ? 0 : f == 1 ? 2 : 1], Blocks.shine(b), scale, atX, atY, atZ);
                         if (v.size >= 60000 * 7) {
                             out.add(finish(v));
                         }
@@ -140,7 +140,7 @@ final class Voxels {
         return m;
     }
 
-    private void face(FloatArray v, int x, int y, int z, int f, int tile, boolean lamp,
+    private void face(FloatArray v, int x, int y, int z, int f, int tile, float shine,
                       float scale, float atX, float atY, float atZ) {
         int[] s = FACES[f];
         float cell = 1f / Blocks.COLUMNS;
@@ -170,10 +170,8 @@ final class Voxels {
             }
             float ao = 0.46f + 0.135f * open;
             float w = open == 0 ? 0 : warm / open / 13f;
-            // Blossom lets the light through: its undersides glow instead of going dark.
-            float bright = tile == Blocks.BLOSSOM || tile == Blocks.BLOSSOM_DEEP ? 0.42f + 0.62f * FACE_LIGHT[f] * (0.55f + 0.45f * ao) : FACE_LIGHT[f] * ao;
-            v.add(tile == Blocks.SNOW_TILE ? bright * 1.38f : bright);
-            v.add(lamp ? 2.2f : w * w * 1.15f * ao * (0.6f + 0.4f * FACE_LIGHT[f]));
+            v.add(FACE_LIGHT[f] * ao);
+            v.add(shine > 0 ? shine : w * w * 1.15f * ao * (0.6f + 0.4f * FACE_LIGHT[f]));
         }
     }
 }

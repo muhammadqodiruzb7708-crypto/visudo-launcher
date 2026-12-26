@@ -10,7 +10,33 @@ abstract class View {
         this.app = app;
     }
 
-    abstract Scene.Shot shot();
+    /** Where in the field the camera goes; not asked when the screen is in {@link #space}. */
+    Scene.Shot shot() {
+        return Scene.Shot.HOME;
+    }
+
+    /** True for screens on the other side of the black hole, among the worlds. */
+    boolean space() {
+        return false;
+    }
+
+    /** True when the screen has no pane of its own and lies freely over the picture. */
+    boolean open() {
+        return space();
+    }
+
+    /** What the back key does. */
+    void back() {
+        app.home();
+    }
+
+    /** Somebody tapped the picture itself, -1..1. */
+    void tapped(float x, float y) {
+    }
+
+    /** Called before every picture. */
+    void frame(float dt) {
+    }
 
     abstract void build(Table root);
 
