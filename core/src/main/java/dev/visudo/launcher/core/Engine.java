@@ -23,10 +23,13 @@ public interface Engine {
      * @param endsWithWorld true to close the game when the player leaves the world it was started with
      * @param resolution percent of the screen's resolution, or 0
      * @param controls the buttons over the game
+     * @param title name of the world or server the player goes to, or null when the game opens at its own menu
+     * @param tunnel opens the world to friends far away or leads to one of theirs; null when neither is wanted
      * @param arguments arguments of the game; the player's token is among them
      */
     record Start(String game, String json, Path jar, Path logConfig, Path dir, int java, int memoryMb,
-                 Renderer renderer, boolean endsWithWorld, int resolution, ControlsFile controls, List<String> arguments) {
+                 Renderer renderer, boolean endsWithWorld, int resolution, ControlsFile controls, String title,
+                 Tunnel.Plan tunnel, List<String> arguments) {
         @Override
         public String toString() {
             // Tokens must never reach a log file.

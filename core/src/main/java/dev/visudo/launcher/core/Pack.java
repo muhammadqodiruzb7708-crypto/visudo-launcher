@@ -5,8 +5,8 @@ import java.util.Map;
 
 /** Small sets of well-known mods that go together, installed with one tap. */
 public enum Pack {
-    FAST("Tez", "FPS ko'tariladi, o'yin kamroq xotira oladi",
-            "AANobbMI", "Sodium", "gvQqBUqZ", "Lithium", "uXXizFIs", "FerriteCore", "NNAgCjsB", "Entity Culling", "5ZwdcRci", "ImmediatelyFast"),
+    FAST("Tez", "FPS ko'tariladi, olam tezroq ochiladi, xotira kamroq ketadi",
+            "AANobbMI", "Sodium", "gvQqBUqZ", "Lithium", "uXXizFIs", "FerriteCore", "NNAgCjsB", "Entity Culling", "5ZwdcRci", "ImmediatelyFast", "2ecVyZ49", "Ksyxis"),
     COMFORT("Qulay", "Mini xarita, blok va ovqat haqida ma'lumot, oson sumka",
             "1bokaNcj", "Xaero's Minimap", "nvQzSEkH", "Jade", "EsAfCjCV", "AppleSkin", "aC3cM3Vq", "Mouse Tweaks"),
     BEAUTY("Chiroyli", "Shaderlar uchun Iris, jonli harakatlar va yorug'lik",

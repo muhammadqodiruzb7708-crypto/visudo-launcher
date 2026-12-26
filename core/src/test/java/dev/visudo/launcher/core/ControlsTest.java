@@ -18,8 +18,8 @@ class ControlsTest {
     void nothingOverlapsOrLeavesTheScreen() {
         for (Controls.Layout layout : Controls.Layout.values()) {
             for (float[] s : SCREENS) {
-                for (int size : new int[] {Controls.MIN_SIZE, 100, Controls.maxSize(s[0], s[1])}) {
-                    Controls c = new Controls(layout, Controls.Style.GLASS, Math.min(size, Controls.maxSize(s[0], s[1])), 100);
+                for (int size : new int[] {Controls.MIN_SIZE, 100, Controls.maxSize(layout, s[0], s[1])}) {
+                    Controls c = new Controls(layout, Controls.Style.GLASS, Math.min(size, Controls.maxSize(layout, s[0], s[1])), 100);
                     String where = layout + " " + s[0] + "x" + s[1] + " " + size + "% ";
                     separate(where, c.items(s[0], s[1]), s);
                     separate(where + "menu ", c.menuItems(s[0], s[1]), s);

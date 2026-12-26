@@ -22,6 +22,15 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // The tool our own small mod is built with.
+        exclusiveContent {
+            forRepository {
+                maven { url = 'https://maven.fabricmc.net' }
+            }
+            filter {
+                includeGroup 'net.fabricmc'
+            }
+        }
         // Small Android widgets of the engine; nothing else may come from there.
         exclusiveContent {
             forRepository {
@@ -37,7 +46,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = 'visudo-launcher'
-include 'core', 'ui', 'desktop'
+include 'mod', 'core', 'ui', 'desktop'
 
 // The Android part needs the Android SDK; everything else builds without it.
 if (System.getenv('ANDROID_HOME') || file('local.properties').exists()) {

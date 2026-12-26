@@ -38,17 +38,17 @@ class LaunchPlanTest {
 
     @Test
     void opensAWorldOrAServerDirectly() throws Exception {
-        List<String> world = command(NEW, ALI, LaunchPlan.Target.world("My $1 world"), WINDOWS);
+        List<String> world = command(NEW, ALI, LaunchPlan.Target.world("My $1 world", "My world"), WINDOWS);
         assertEquals(List.of("java", "-Xmx2048M", "-XX:+UseStringDeduplication", "-Dwin", "-cp", "a.jar", "Main",
                 "--username", "Ali", "--quickPlaySingleplayer", "My $1 world"), world);
-        List<String> server = command(NEW, ALI, LaunchPlan.Target.server("mc.uz"), LINUX);
+        List<String> server = command(NEW, ALI, LaunchPlan.Target.server("mc.uz", "MC"), LINUX);
         assertTrue(server.containsAll(List.of("--quickPlayMultiplayer", "mc.uz")));
         assertFalse(server.contains("-Dwin"));
     }
 
     @Test
     void oldVersionsGetTheOldServerArguments() throws Exception {
-        List<String> c = command(OLD, ALI, LaunchPlan.Target.server("mc.uz:77"), LINUX);
+        List<String> c = command(OLD, ALI, LaunchPlan.Target.server("mc.uz:77", "MC"), LINUX);
         assertEquals(List.of("--username", "Ali", "--uuid", "abc", "--server", "mc.uz", "--port", "77"),
                 c.subList(c.indexOf("Main") + 1, c.size()));
     }

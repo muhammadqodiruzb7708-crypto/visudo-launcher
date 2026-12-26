@@ -43,6 +43,9 @@ public final class Protocols {
     }
 
     static Protocols load(Path cache) throws IOException {
+        if (FileTools.fresh(cache, Versions.FRESH_HOURS)) {
+            return parse(Files.readString(cache));
+        }
         try {
             String text = Http.get(SOURCE);
             Protocols p = parse(text);

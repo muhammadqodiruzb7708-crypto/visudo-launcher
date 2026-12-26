@@ -13,6 +13,9 @@ import java.util.Map;
 
 /** Every published version of the game, newest first, from Mojang's own list. */
 public final class Versions {
+    /** So long a list from the last time is good enough: starting to play should not wait for the internet. */
+    static final int FRESH_HOURS = 6;
+
     private static final String MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 
     /** @param type release, snapshot, old_beta or old_alpha */
@@ -37,6 +40,9 @@ public final class Versions {
 
     /** Loads the list from the internet, or the copy kept from last time when there is no connection. */
     static Versions load(Path cache) throws IOException {
+        if (FileTools.fresh(cache, FRESH_HOURS)) {
+            return new Versions(Json.read(cache));
+        }
         try {
             String text = Http.get(MANIFEST);
             Versions v = new Versions(Json.object(text));

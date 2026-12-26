@@ -16,6 +16,8 @@ public final class Settings {
     public Renderer renderer = Renderer.AUTO;
     /** Adds a few well-known mods that make the game faster, once for every version. */
     public boolean fast = true;
+    /** The camera flies down into the world when it opens. */
+    public boolean flight = true;
     public Graphics graphics = Graphics.KEEP;
     /** Percent of the screen's own resolution the game is drawn in; 0 = decide from the phone. Only on phones. */
     public int resolution;
@@ -24,6 +26,8 @@ public final class Settings {
     public long lastServerTime;
     /** Puts the player's Visudo skin, and other players', into the game with a small mod. */
     public boolean skins = true;
+    /** Who finds the player's world when it is opened to LAN; needs the Visudo server. */
+    public Share share = Share.ALL;
     /** Buttons over the game; only on phones. */
     public Controls.Layout buttons = Controls.Layout.JOYSTICK;
     public Controls.Style buttonStyle = Controls.Style.GLASS;
@@ -45,6 +49,9 @@ public final class Settings {
         }
         if (s.buttonStyle == null) {
             s.buttonStyle = Controls.Style.GLASS;
+        }
+        if (s.share == null) {
+            s.share = Share.CODE;
         }
         if (s.graphics == null) {
             s.graphics = Graphics.KEEP;
