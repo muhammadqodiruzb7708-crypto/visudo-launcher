@@ -1,6 +1,7 @@
 package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
@@ -12,11 +13,12 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Disposable;
+import dev.visudo.launcher.core.Look;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Random;
 
-/** The living background: a golden field under a black hole, the player and Patrick on their bench, and light that follows the clock on the wall. */
+/** The living background: the player and an animal side by side in a wide land, under a sky the player has chosen, in light that follows the clock on the wall. */
 final class Scene implements Glass.Backdrop, Disposable {
     /** Where the camera goes for each screen, and what it looks at; it glides from one to the next. */
     enum Shot {
@@ -24,7 +26,8 @@ final class Scene implements Glass.Backdrop, Disposable {
         ACCOUNT(-1.45f, 1.45f, 5.3f, -1.25f, 1.25f, -2),
         SERVERS(9f, 2.6f, -14f, 27f, 9.5f, -44),
         CONTENT(-4.5f, 2.2f, 4.5f, 6.5f, 6.0f, -8),
-        SETTINGS(5.0f, 1.9f, 2.0f, -9f, 4.8f, -12);
+        SETTINGS(5.0f, 1.9f, 2.0f, -9f, 4.8f, -12),
+        SKY(-2.2f, 1.62f, 5.0f, -1.95f, 2.45f, -2);
 
         final Vector3 eye;
         final Vector3 aim;
@@ -35,7 +38,7 @@ final class Scene implements Glass.Backdrop, Disposable {
         }
 
         boolean figure() {
-            return this == HOME || this == ACCOUNT;
+            return this == HOME || this == ACCOUNT || this == SKY;
         }
     }
 
@@ -164,6 +167,8 @@ final class Scene implements Glass.Backdrop, Disposable {
             uniform mat4 u_camera;
             uniform vec3 u_eye;
             uniform float u_time;
+            // The blast from the hole: ground x and z it starts from, how far its front has run, and how strong it is.
+            uniform vec4 u_blast;
             varying vec2 v_uv;
             varying float v_far;
             varying float v_gust;
@@ -175,6 +180,19 @@ final class Scene implements Glass.Backdrop, Disposable {
                 float tremble = sin(u_time * 2.7 + p.x * 2.1 + p.z * 1.7);
                 p.x += a_bend * (0.20 + 0.17 * gust + 0.045 * tremble);
                 p.y -= a_bend * (0.05 + 0.05 * gust);
+                if (u_blast.w > 0.0) {
+                    // Its pressure front shoves every blade away from the hole as it passes, dragging a storm behind it.
+                    vec2 away = p.xz - u_blast.xy;
+                    float dist = length(away);
+                    vec2 dir = dist > 0.001 ? away / dist : vec2(0.0, 1.0);
+                    float band = exp(-pow((dist - u_blast.z) * 0.16, 2.0));
+                    float wake = smoothstep(u_blast.z + 2.0, u_blast.z - 22.0, dist) * 0.5;
+                    float shove = (band + wake) * u_blast.w;
+                    p.x += a_bend * dir.x * shove * 3.1;
+                    p.z += a_bend * dir.y * shove * 3.1;
+                    p.y -= a_bend * shove * 1.1;
+                    gust = max(gust, shove * 1.5);
+                }
                 v_gust = gust * step(0.01, a_bend);
                 v_far = length(p - u_eye);
                 gl_Position = u_camera * vec4(p, 1.0);
@@ -210,14 +228,17 @@ final class Scene implements Glass.Backdrop, Disposable {
     private static final int CROWS = 5;
     /** The figure far out in the field: body, head and two eyes. */
     private static final int STRANGER = 5;
-    private static final int BILLBOARDS = SPARKS + DUST + HEARTS + CROWS + STRANGER;
+    /** What falls or floats in the air when the player wants that. */
+    private static final int FALLING = 170;
+    /** Straw that a blast tears out of the field. */
+    private static final int STRAW = 110;
+    private static final int BILLBOARDS = SPARKS + DUST + HEARTS + CROWS + STRANGER + FALLING + STRAW;
     /** So long the hole takes to swallow the picture. */
     static final float DIVE_SECONDS = 0.75f;
     /** Where the two friends sit on the bench. */
     private static final float PLAYER_X = 0.36f;
     private static final float RABBIT_X = -0.42f;
     private static final float HEART_SECONDS = 1.9f;
-    private static final float BENCH_PIXEL = 0.055f;
 
     final Avatar avatar = new Avatar();
     private final PerspectiveCamera camera = new PerspectiveCamera(46, 1, 1);
@@ -225,27 +246,25 @@ final class Scene implements Glass.Backdrop, Disposable {
     private final ShaderProgram block = compile(BLOCK_VERTEX, BLOCK_FRAGMENT);
     private final ShaderProgram figure = compile(FIGURE_VERTEX, FIGURE_FRAGMENT);
     private final ShaderProgram flat = compile(FLAT_VERTEX, FLAT_FRAGMENT);
-    private final Texture atlas = Blocks.atlas();
-    private final Texture tufts = tuftPicture();
+    private Texture atlas;
+    private Texture tufts;
     private final Texture blob = shadowPicture();
     private final Texture sprites = spritePicture();
-    private final Texture boards = boardPicture();
     private final ShaderProgram grass = compile(GRASS_VERTEX, GRASS_FRAGMENT);
-    private final Patrick patrick = new Patrick();
-    private final Boxes bench = new Boxes.Builder(128, 32)
-            .box(-24, 6.4f, -5, 48, 2, 10, 0, 0, 0).box(-21, 0, -3.5f, 3, 7, 7, 0, 14, 0).box(18, 0, -3.5f, 3, 7, 7, 0, 14, 0)
-            .at(0, 0, 0);
-    private final List<Mesh> land = Landscape.land();
+    private Pet pet;
+    private Furniture seat;
+    private final OpenSky open = new OpenSky();
+    /** What is worn at the moment; a copy, because the player's own changes while the picture stays. */
+    private Look worn;
+    private List<Mesh> land;
     private final List<Mesh> sword = Landscape.sword();
-    private final List<Mesh> field = Landscape.grass();
+    private List<Mesh> field;
     private final Mesh quad = new Mesh(false, 4, 0, VertexAttribute.Position(), VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked());
     private final Mesh billboards = new Mesh(false, BILLBOARDS * 6, 0, VertexAttribute.Position(), VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked());
     private final float[] boardData = new float[BILLBOARDS * 6 * 9];
     private int boardSize;
     private final float[] heartAge = new float[HEARTS];
     private float nextHeart = 1.5f;
-    private final Matrix4 still = new Matrix4();
-    private final Matrix4 tmpMatrix = new Matrix4();
     private final Vector3 eye = new Vector3(Shot.HOME.eye);
     private final Vector3 aim = new Vector3(Shot.HOME.aim);
     private final Vector3 tmp = new Vector3();
@@ -268,12 +287,61 @@ final class Scene implements Glass.Backdrop, Disposable {
     private final Random chance = new Random();
     /** The sword was touched and still glows: 1 fading to 0. */
     private float struck;
+    /** The hole was touched: seconds since the blast, or a large number when there is none. */
+    private float blast = 99;
+    private static final float BLAST_SECONDS = 2.8f;
+    /** Where on the ground, under the hole, the wave starts. */
+    private static final float BLAST_X = 14;
+    private static final float BLAST_Z = -42;
+    private static final float BLAST_SPEED = 46;
 
     /** @param fixedHour an hour to stay at (for pictures), or a negative number to follow the clock */
-    Scene(float fixedHour) {
+    Scene(float fixedHour, Look look, FileHandle picture) {
         this.fixedHour = fixedHour;
+        wear(look, picture);
         java.util.Arrays.fill(heartAge, HEART_SECONDS);
         aimCamera(16, 9);
+    }
+
+    /** Changes what is different from before; everything else goes on without a break. */
+    void wear(Look look, FileHandle picture) {
+        Look old = worn;
+        if (old == null || old.ground != look.ground) {
+            if (old != null) {
+                atlas.dispose();
+                tufts.dispose();
+                land.forEach(Mesh::dispose);
+                field.forEach(Mesh::dispose);
+            }
+            atlas = Blocks.atlas(look.ground);
+            tufts = tuftPicture(look.ground);
+            land = Landscape.land(look.ground);
+            field = Landscape.grass(look.ground);
+        }
+        if (old == null || old.pet != look.pet) {
+            if (old != null) {
+                pet.dispose();
+            }
+            pet = Pet.of(look.pet);
+        }
+        if (old == null || old.seat != look.seat) {
+            if (old != null) {
+                seat.dispose();
+            }
+            seat = new Furniture(look.seat);
+        }
+        if (look.sky == Look.Sky.PICTURE) {
+            open.picture(picture);
+        }
+        worn = new Look();
+        worn.ground = look.ground;
+        worn.pet = look.pet;
+        worn.seat = look.seat;
+        worn.sky = look.sky;
+        worn.air = look.air;
+        worn.time = look.time;
+        worn.wide = look.wide;
+        worn.sword = look.sword;
     }
 
     void go(Shot next) {
@@ -305,6 +373,7 @@ final class Scene implements Glass.Backdrop, Disposable {
     void update(float dt, float x, float y) {
         time += dt;
         struck = Math.max(0, struck - dt * 0.7f);
+        blast += dt;
         quiet = Math.abs(x - pointerX) + Math.abs(y - pointerY) > 0.004f ? 0 : quiet + dt;
         pointerX = x;
         pointerY = y;
@@ -317,7 +386,7 @@ final class Scene implements Glass.Backdrop, Disposable {
         float calm = MathUtils.clamp(quiet - 2.5f, 0, 1);
         avatar.update(dt, (x - (tmp.x - 1)) * 1.1f, (y - (tmp.y - 1)) * 1.1f, calm, shot == Shot.ACCOUNT);
         camera.project(tmp.set(RABBIT_X, 1.0f, 0), 0, 0, 2, 2);
-        patrick.update(dt, avatar.petting(), (x - (tmp.x - 1)) * (1 - calm));
+        pet.update(dt, avatar.petting(), (x - (tmp.x - 1)) * (1 - calm));
         for (int i = 0; i < HEARTS; i++) {
             heartAge[i] += dt;
         }
@@ -344,7 +413,7 @@ final class Scene implements Glass.Backdrop, Disposable {
         if (strangerAge > Math.max(strangerStays, 0) + 16) {
             float z = -30 - chance.nextFloat() * 16;
             float px = eye.x + (0.02f + chance.nextFloat() * 0.62f) * -(z - eye.z);
-            stranger.set(px, Landscape.height(Math.round(px), Math.round(z)) - 0.35f, z);
+            stranger.set(px, Landscape.height(worn.ground, Math.round(px), Math.round(z)) - 0.35f, z);
             strangerAge = 0;
             strangerStays = 9 + chance.nextFloat() * 8;
         }
@@ -361,44 +430,45 @@ final class Scene implements Glass.Backdrop, Disposable {
 
     /** What can be touched in the picture. */
     enum Touched {
-        NOTHING, PATRICK, SWORD, HOLE
+        NOTHING, PET, SWORD, HOLE
     }
 
     /** Somebody tapped the picture at this point (-1..1). */
     Touched tap(float x, float y) {
-        if (shot.figure() && hit(x, y, RABBIT_X, Avatar.SEAT, Avatar.SEAT + patrick.top(), 0.42f)) {
-            patrick.hop();
+        if (shot.figure() && hit(x, y, RABBIT_X, Avatar.SEAT, Avatar.SEAT + pet.top(), 0.42f)) {
+            pet.hop();
             avatar.stroke();
             for (int i = 0; i < 4; i++) {
                 if (heartAge[i] >= HEART_SECONDS) {
                     heartAge[i] = -0.12f * i;
                 }
             }
-            return Touched.PATRICK;
+            return Touched.PET;
         }
         if (shot.figure() && hit(x, y, PLAYER_X, 0, avatar.top(), 0.27f)) {
             avatar.wave();
-        } else if (onSword(x, y)) {
+        } else if (worn.sword && onSword(x, y)) {
             struck = 1;
             return Touched.SWORD;
         } else if (Sky.hit(camera, x, y, 1)) {
             sky.ripple();
+            blast = 0;
             return Touched.HOLE;
         }
         return Touched.NOTHING;
     }
 
     private boolean onSword(float x, float y) {
-        camera.project(tmp.set(Landscape.SWORD_X, 1, Landscape.SWORD_Z), 0, 0, 2, 2);
+        camera.project(tmp.set(Landscape.SWORD_X, 0.1f, Landscape.SWORD_Z), 0, 0, 2, 2);
         float bottom = tmp.y - 1;
         camera.project(tmp.set(Landscape.SWORD_X, Landscape.SWORD_TOP, Landscape.SWORD_Z), 0, 0, 2, 2);
-        float half = (tmp.y - 1 - bottom) * 0.11f * camera.viewportHeight / camera.viewportWidth;
+        float half = (tmp.y - 1 - bottom) * 0.24f * camera.viewportHeight / camera.viewportWidth;
         return y > bottom && y < tmp.y - 1 && Math.abs(x - (tmp.x - 1)) < half;
     }
 
     /** 0 by day, 1 when the lanterns are lit. */
     float night() {
-        return MathUtils.clamp((now[10] - 0.5f) * 2, 0, 1);
+        return MathUtils.clamp((0.75f - now[6]) / 0.35f, 0, 1);
     }
 
     private boolean hit(float x, float y, float at, float low, float high, float wide) {
@@ -413,7 +483,7 @@ final class Scene implements Glass.Backdrop, Disposable {
     /** Puts the place for a name, 0..1 from the lower left, into the vector; z is how clearly it may be seen. */
     void nameOf(boolean rabbit, Vector3 out) {
         if (rabbit) {
-            out.set(RABBIT_X, Avatar.SEAT + patrick.top() + 0.10f, 0);
+            out.set(RABBIT_X, Avatar.SEAT + pet.top() + 0.10f, 0);
         } else {
             out.set(PLAYER_X, avatar.top() + 0.15f, avatar.forward());
         }
@@ -447,10 +517,9 @@ final class Scene implements Glass.Backdrop, Disposable {
         figure.setUniformf("u_day", now[6], now[7], now[8]);
         figure.setUniformf("u_lamp", 0.85f * flicker, 0.55f * flicker, 0.28f * flicker);
         figure.setUniformi("u_texture", 0);
-        boards.bind(0);
-        bench.draw(figure, still.idt().scale(BENCH_PIXEL, BENCH_PIXEL, BENCH_PIXEL), tmpMatrix, 0, 0, 0);
+        seat.render(figure, time, now);
         avatar.render(figure, PLAYER_X, 0, 0);
-        patrick.render(figure, RABBIT_X, Avatar.SEAT, -0.02f, 14);
+        pet.render(figure, RABBIT_X, Avatar.SEAT, -0.02f, 14);
         drawGrass();
         drawAir();
         gl.glDisable(GL20.GL_DEPTH_TEST);
@@ -470,6 +539,9 @@ final class Scene implements Glass.Backdrop, Disposable {
         for (Mesh m : land) {
             m.render(block, GL20.GL_TRIANGLES);
         }
+        if (!worn.sword) {
+            return;
+        }
         // The blade's middle glows like something that is still warm.
         float pulse = 0.55f + 0.25f * MathUtils.sin(time * 0.8f) + 2.6f * struck * struck;
         block.setUniformf("u_lamp", 0.62f * pulse, 0.50f * pulse, 0.36f * pulse);
@@ -486,6 +558,7 @@ final class Scene implements Glass.Backdrop, Disposable {
         grass.setUniformMatrix("u_camera", camera.combined);
         grass.setUniformf("u_eye", camera.position);
         grass.setUniformf("u_time", time % 1000);
+        grass.setUniformf("u_blast", BLAST_X, BLAST_Z, BLAST_SPEED * blast, blastStrength());
         grass.setUniformf("u_day", now[6], now[7], now[8]);
         grass.setUniformf("u_fog", now[3], now[4], now[5]);
         for (Mesh m : field) {
@@ -503,6 +576,10 @@ final class Scene implements Glass.Backdrop, Disposable {
         camera.near = 0.1f;
         camera.far = 420;
         camera.position.set(eye);
+        float shake = blastStrength();
+        if (shake > 0) {
+            camera.position.add(MathUtils.sin(time * 31) * 0.03f * shake, MathUtils.sin(time * 27 + 2) * 0.02f * shake, shake * 0.06f);
+        }
         camera.up.set(0, 1, 0);
         camera.direction.set(aim).sub(eye).nor();
         // Falling into the hole: everything turns towards it, and the lens gets wider at the edges.
@@ -513,11 +590,18 @@ final class Scene implements Glass.Backdrop, Disposable {
     }
 
     private float hour() {
-        if (fixedHour >= 0) {
-            return fixedHour;
+        float hour = worn.time.hour();
+        if (hour < 0) {
+            LocalTime t = LocalTime.now();
+            hour = fixedHour >= 0 ? fixedHour : t.getHour() + t.getMinute() / 60f;
         }
-        LocalTime t = LocalTime.now();
-        return t.getHour() + t.getMinute() / 60f;
+        // Stars cannot be seen at noon, nor the sun at midnight.
+        if (worn.sky.night() && hour > 4.5f && hour < 21) {
+            hour = 22;
+        } else if (worn.sky == Look.Sky.SUN) {
+            hour = MathUtils.clamp(hour, 7.5f, 18);
+        }
+        return hour;
     }
 
     private void paintSky(float hour) {
@@ -529,10 +613,39 @@ final class Scene implements Glass.Backdrop, Disposable {
         for (int c = 0; c < now.length; c++) {
             now[c] = MathUtils.lerp(SKY[i][c + 1], SKY[i + 1][c + 1], k);
         }
+        // Over green hills and under the sun the day is a friendly one.
+        float day = MathUtils.clamp((now[6] - 0.45f) / 0.45f, 0, 1);
+        float vivid = day * (worn.sky == Look.Sky.SUN || worn.ground == Look.Ground.HILLS ? 0.85f : worn.ground == Look.Ground.SAND || worn.ground == Look.Ground.FLAT ? 0.55f : 0);
+        float[] blue = {0.10f, 0.34f, 0.80f, 0.56f, 0.78f, 0.96f, 1.02f, 0.98f, 0.92f};
+        for (int c = 0; c < blue.length; c++) {
+            now[c] = MathUtils.lerp(now[c], blue[c], vivid);
+        }
+        now[10] = Math.max(now[10], seat.fire(time));
     }
 
     private void drawSky() {
-        sky.draw(camera.invProjectionView, now, time, 0.92f + 0.05f * MathUtils.sin(time * 0.7f), grown());
+        if (worn.sky != Look.Sky.HOLE && dive == 0) {
+            sky.roll(time);
+            open.draw(worn.sky, worn.wide, camera.invProjectionView, now, time, sky.waveAt(), sky.waveStrength(), Sky.HOLE,
+                    camera.viewportWidth / camera.viewportHeight);
+            return;
+        }
+        // Whatever is in the sky, the way to the worlds leads through the hole: then it opens there.
+        float how = worn.sky == Look.Sky.HOLE ? grown() : 0.05f + 14 * dive * dive;
+        sky.draw(camera.invProjectionView, now, time, 0.92f + 0.05f * MathUtils.sin(time * 0.7f), how);
+    }
+
+    /** 0..1: rises at once when the hole is touched, holds while the wave runs, then fades. */
+    private float blastStrength() {
+        if (blast >= BLAST_SECONDS) {
+            return 0;
+        }
+        return smooth(blast / 0.1f) * (1 - smooth((blast - 1.3f) / (BLAST_SECONDS - 1.3f)));
+    }
+
+    private static float smooth(float x) {
+        float k = MathUtils.clamp(x, 0, 1);
+        return k * k * (3 - 2 * k);
     }
 
     /** How many times larger than usual the hole is. */
@@ -567,7 +680,7 @@ final class Scene implements Glass.Backdrop, Disposable {
         Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
-    /** Everything small that floats: seeds in the wind, crows, hearts above Patrick, and embers after dark. */
+    /** Everything small that floats: seeds in the wind, crows, hearts above the animal, and embers after dark. */
     private void drawAir() {
         boardSize = 0;
         if (strangerSeen > 0.02f) {
@@ -599,16 +712,29 @@ final class Scene implements Glass.Backdrop, Disposable {
             float age = heartAge[i] / HEART_SECONDS;
             if (age > 0 && age < 1) {
                 float sway = MathUtils.sin(age * 7 + i * 2) * 0.07f;
-                billboard(RABBIT_X - 0.16f + i * 0.09f + sway, Avatar.SEAT + patrick.top() * 0.8f + age * 0.75f, 0.22f,
+                billboard(RABBIT_X - 0.16f + i * 0.09f + sway, Avatar.SEAT + pet.top() * 0.8f + age * 0.75f, 0.22f,
                         0.055f + 0.02f * MathUtils.sin(Math.min(1, age * 5) * MathUtils.PI / 2), 1, sway, 2, 1, 1, 1, Math.min(1, (1 - age) * 2.5f));
             }
         }
+        fall();
+        straw();
         flushBillboards(false);
         if (strangerSeen > 0.05f) {
             // It blinks once in a while.
             float open = strangerAge % 4.3f < 0.14f ? 0 : strangerSeen;
             for (int side = -1; side <= 1; side += 2) {
                 billboard(stranger.x + side * 0.2f, stranger.y + 2.0f, stranger.z + 0.1f, 0.13f, 0.55f, 0, 3, 1, 0.97f, 0.92f, open);
+            }
+        }
+        if (worn.air == Look.Air.FIREFLIES) {
+            for (int i = 0; i < FALLING / 2; i++) {
+                float a = i * 2.399f;
+                float x = -7 + (i * 0.7549f) % 1 * 15 + MathUtils.sin(time * 0.37f + a) * 1.1f;
+                float y = 0.35f + (i * 0.37f) % 1 * 2.4f + MathUtils.sin(time * 0.61f + a * 2) * 0.35f;
+                float z = 1.6f - (i * 0.5698f) % 1 * 12 + MathUtils.cos(time * 0.43f + a) * 0.9f;
+                float on = Math.max(0, MathUtils.sin(time * 1.1f + a * 5));
+                billboard(x, y, z, 0.026f, 1, 0, 3, 0.72f, 1, 0.34f, on * 0.95f);
+                billboard(x, y, z, 0.075f, 1, 0, 3, 0.35f, 0.6f, 0.12f, on * 0.16f);
             }
         }
         float strength = night();
@@ -622,9 +748,71 @@ final class Scene implements Glass.Backdrop, Disposable {
         flushBillboards(true);
     }
 
+    private void fall() {
+        Look.Air air = worn.air;
+        if (air == Look.Air.CALM || air == Look.Air.FIREFLIES) {
+            return;
+        }
+        boolean rain = air == Look.Air.RAIN;
+        boolean snow = air == Look.Air.SNOW;
+        float speed = rain ? 9 : snow ? 0.75f : 0.6f;
+        for (int i = 0; i < FALLING; i++) {
+            float a = i * 2.399f;
+            float own = 0.75f + (i * 0.618f) % 1 * 0.5f;
+            float high = 7.5f;
+            float y = high - (time * speed * own + i * 1.71f) % high;
+            float x = -8 + (i * 0.7549f % 1 * 17 + time * (rain ? 0.5f : 0.45f) * own) % 17 + (rain ? 0 : MathUtils.sin(time * 0.9f * own + a) * 0.45f);
+            float z = 2.8f - (i * 0.5698f) % 1 * 15;
+            float turn = rain ? 0.06f : time * own * 1.4f + a;
+            float flat = rain ? 16 : snow ? 1 : 0.25f + 0.75f * Math.abs(MathUtils.sin(time * 1.9f * own + a));
+            float light = (now[6] + now[7] + now[8]) / 3;
+            float shown = Math.min(1, y * 2) * Math.min(1, (high - y) * 1.5f);
+            if (rain) {
+                billboard(x, y, z, 0.0055f, flat, turn, 3, 0.62f, 0.72f, 0.86f, 0.42f * shown);
+            } else if (snow) {
+                billboard(x, y, z, 0.018f + i % 4 * 0.006f, flat, turn, 3, 0.3f + light, 0.3f + light, 0.34f + light, 0.9f * shown);
+            } else if (air == Look.Air.PETALS) {
+                float pale = i % 3 * 0.07f;
+                billboard(x, y, z, 0.036f, flat, turn, 3, light * 1.05f, light * (0.66f + pale), light * (0.78f + pale), 0.95f * shown);
+            } else {
+                float red = i % 4 * 0.12f;
+                billboard(x, y, z, 0.044f, flat, turn, 3, light * 0.95f, light * (0.30f + red), light * 0.10f, 0.95f * shown);
+            }
+        }
+    }
+
+    /** The blast tears straw out of the field and throws it past the camera. */
+    private void straw() {
+        float strength = blastStrength();
+        if (strength <= 0) {
+            return;
+        }
+        boolean snow = worn.ground == Look.Ground.SNOW;
+        boolean sand = worn.ground == Look.Ground.SAND;
+        boolean green = worn.ground == Look.Ground.HILLS || worn.ground == Look.Ground.FLAT;
+        for (int i = 0; i < STRAW; i++) {
+            float a = i * 2.399f;
+            float x = -9 + (i * 0.7549f) % 1 * 20;
+            float z = -26 + (i * 0.5698f) % 1 * 27;
+            // Each one starts when the front reaches it.
+            float t = blast - (float) Math.hypot(x - BLAST_X, z - BLAST_Z) / BLAST_SPEED;
+            if (t <= 0) {
+                continue;
+            }
+            float own = 0.7f + (i * 0.618f) % 1 * 0.6f;
+            float px = x - t * 4.6f * own;
+            float py = 0.4f + (i * 0.37f) % 1 + t * 2.6f * own - t * t * 0.75f + MathUtils.sin(t * 7 + a) * 0.12f;
+            float pz = z + t * 11 * own;
+            float light = i % 3 * 0.12f + 0.75f;
+            billboard(px, py, pz, snow || sand ? 0.030f : 0.075f, snow || sand ? 1 : 0.16f, t * 6 * own + a, 3,
+                    now[6] * light * (green ? 0.45f : 1), now[7] * light * (snow ? 1 : green ? 0.72f : 0.74f), now[8] * light * (snow ? 1.05f : sand ? 0.5f : 0.28f),
+                    strength * Math.min(1, t * 6));
+        }
+    }
+
     /** @param sprite 0 seed, 1 crow, 2 heart, 3 plain */
     private void billboard(float x, float y, float z, float size, float flat, float turn, int sprite, float r, float g, float b, float alpha) {
-        if (sprite != 2) {
+        if (sprite != 2 && worn.sky == Look.Sky.HOLE) {
             alpha *= Sky.beside(tmp.set(x, y, z).sub(camera.position).nor(), grown());
         }
         if (alpha <= 0) {
@@ -680,7 +868,7 @@ final class Scene implements Glass.Backdrop, Disposable {
     }
 
     /** Four tufts of dry grass: dark at the root, burning gold at the tips. */
-    private static Texture tuftPicture() {
+    private static Texture tuftPicture(Look.Ground ground) {
         int w = 26;
         int h = 32;
         Pixmap p = new Pixmap(w * 4, h, Pixmap.Format.RGBA8888);
@@ -688,7 +876,13 @@ final class Scene implements Glass.Backdrop, Disposable {
         p.setColor(0);
         p.fill();
         Random r = new Random(4);
-        int[] steps = {0x2f1822ff, 0x4d2628ff, 0x7a3d2cff, 0xa8642eff, 0xd1973cff, 0xeec565ff, 0xf8dc93ff};
+        int[] steps = switch (ground) {
+            case HILLS -> new int[] {0x244a1eff, 0x2f6126ff, 0x3f7f2eff, 0x529a38ff, 0x6cb748ff, 0x8fd160ff, 0xb4e684ff};
+            case FLAT -> new int[] {0x3c5a2aff, 0x4a6f32ff, 0x5b873dff, 0x6c9c47ff, 0x82b257ff, 0x9cc66cff, 0xb8d98aff};
+            case SNOW -> new int[] {0x7d7488ff, 0x94899aff, 0xaaa0a8ff, 0xc3b9baff, 0xd8d0ccff, 0xe9e5e2ff, 0xf6f5f5ff};
+            case SAND -> new int[] {0x6e5236ff, 0x846643ff, 0x9a7b50ff, 0xaf905fff, 0xc4a673ff, 0xd6bb89ff, 0xe5cfa2ff};
+            default -> new int[] {0x2f1822ff, 0x4d2628ff, 0x7a3d2cff, 0xa8642eff, 0xd1973cff, 0xeec565ff, 0xf8dc93ff};
+        };
         for (int i = 0; i < 4; i++) {
             for (int blade = 0; blade < 15; blade++) {
                 float x = 3 + r.nextFloat() * (w - 6);
@@ -707,6 +901,18 @@ final class Scene implements Glass.Backdrop, Disposable {
                         p.drawPixel(i * w + px + 1, h - 1 - y, Blocks.shade(color, 0.86f));
                     }
                 }
+            }
+        }
+        if (ground == Look.Ground.HILLS) {
+            // Small flowers among the blades.
+            int[] petals = {0xffffffff, 0xffd84aff, 0xf2f2ffff, 0xe98ad0ff};
+            for (int i = 0; i < 3; i++) {
+                int x = i * w + 6 + r.nextInt(w - 12);
+                int y = 3 + r.nextInt(6);
+                for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    p.drawPixel(x + d[0], y + d[1], petals[r.nextInt(petals.length)]);
+                }
+                p.drawPixel(x, y, 0xffb52eff);
             }
         }
         return texture(p, Texture.TextureWrap.ClampToEdge, Texture.TextureFilter.Nearest);
@@ -747,7 +953,7 @@ final class Scene implements Glass.Backdrop, Disposable {
     }
 
     /** Wood of the bench: long boards, darker at the joints. */
-    private static Texture boardPicture() {
+    static Texture boardPicture() {
         Pixmap p = new Pixmap(128, 32, Pixmap.Format.RGBA8888);
         Random r = new Random(3);
         for (int y = 0; y < 32; y++) {
@@ -770,7 +976,7 @@ final class Scene implements Glass.Backdrop, Disposable {
 
     @Override
     public void dispose() {
-        for (Disposable d : new Disposable[] {avatar, patrick, bench, sky, block, figure, flat, grass, atlas, tufts, blob, sprites, boards,
+        for (Disposable d : new Disposable[] {avatar, pet, seat, sky, open, block, figure, flat, grass, atlas, tufts, blob, sprites,
                 quad, billboards}) {
             d.dispose();
         }
