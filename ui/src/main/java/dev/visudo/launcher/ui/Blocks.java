@@ -18,16 +18,18 @@ final class Blocks {
     static final int PLANKS = 4;
     static final int LOG_SIDE = 5;
     static final int LOG_TOP = 6;
-    static final int LEAVES = 7;
-    static final int BRICK = 8;
-    static final int TILE_BLUE = 9;
-    static final int TILE_STAR = 10;
-    static final int DOME = 11;
-    static final int LANTERN = 12;
-    static final int CARPET = 13;
-    static final int PATH = 14;
-    static final int BLOSSOM = 15;
-    static final int DARK = 16;
+    static final int LANTERN = 7;
+    static final int BLOSSOM = 8;
+    static final int BLOSSOM_DEEP = 9;
+    static final int PETAL_GRASS = 10;
+    static final int SAND_TILE = 11;
+    static final int RED_WOOD = 12;
+    static final int BARK = 13;
+    static final int SNOW_TILE = 14;
+    static final int ASH_TILE = 15;
+    static final int FAR_WOOD_TILE = 16;
+    static final int PINE_TILE = 17;
+    static final int FAR_GRASS_TILE = 18;
 
     // Block kinds: {top, side, bottom}
     static final byte AIR = 0;
@@ -38,32 +40,36 @@ final class Blocks {
         {STONE, STONE, STONE},
         {PLANKS, PLANKS, PLANKS},
         {LOG_TOP, LOG_SIDE, LOG_TOP},
-        {LEAVES, LEAVES, LEAVES},
-        {BRICK, BRICK, BRICK},
-        {TILE_BLUE, TILE_BLUE, TILE_BLUE},
-        {TILE_STAR, TILE_STAR, TILE_STAR},
-        {DOME, DOME, DOME},
         {LANTERN, LANTERN, LANTERN},
-        {CARPET, CARPET, CARPET},
-        {PATH, DIRT, DIRT},
         {BLOSSOM, BLOSSOM, BLOSSOM},
-        {DARK, DARK, DARK},
+        {BLOSSOM_DEEP, BLOSSOM_DEEP, BLOSSOM_DEEP},
+        {PETAL_GRASS, GRASS_SIDE, DIRT},
+        {SAND_TILE, SAND_TILE, SAND_TILE},
+        {RED_WOOD, RED_WOOD, RED_WOOD},
+        {BARK, BARK, BARK},
+        {SNOW_TILE, SNOW_TILE, SNOW_TILE},
+        {ASH_TILE, ASH_TILE, ASH_TILE},
+        {FAR_WOOD_TILE, FAR_WOOD_TILE, FAR_WOOD_TILE},
+        {PINE_TILE, PINE_TILE, PINE_TILE},
+        {FAR_GRASS_TILE, FAR_GRASS_TILE, FAR_GRASS_TILE},
     };
     static final byte GRASS = 1;
     static final byte EARTH = 2;
     static final byte ROCK = 3;
     static final byte WOOD = 4;
     static final byte LOG = 5;
-    static final byte LEAF = 6;
-    static final byte BRICKS = 7;
-    static final byte BLUE = 8;
-    static final byte STAR = 9;
-    static final byte DOMES = 10;
-    static final byte LAMP = 11;
-    static final byte RUG = 12;
-    static final byte ROAD = 13;
-    static final byte FLOWER = 14;
-    static final byte VOID = 15;
+    static final byte LAMP = 6;
+    static final byte FLOWER = 7;
+    static final byte PINK = 8;
+    static final byte PETALS = 9;
+    static final byte SAND = 10;
+    static final byte RED = 11;
+    static final byte DARK_WOOD = 12;
+    static final byte SNOW = 13;
+    static final byte ASH = 14;
+    static final byte FAR_WOOD = 15;
+    static final byte PINE = 16;
+    static final byte FAR_GRASS = 17;
 
     private Blocks() {
     }
@@ -89,61 +95,39 @@ final class Blocks {
                 dot(p, LOG_TOP, x, y, ring >= 7 ? 0x5e4630ff : shade(0xb08a58ff, ring % 2 == 0 ? 0.88f : 1.04f));
             }
         }
-        noise(p, r, LEAVES, 0x3f7f35ff, 0.26f);
-        noise(p, r, BLOSSOM, 0xe9a6bcff, 0.16f);
-        noise(p, r, PATH, 0xa68a5cff, 0.09f);
-        noise(p, r, DARK, 0x1a1d2cff, 0.10f);
+        noise(p, r, SAND_TILE, 0xdccb9aff, 0.06f);
+        noise(p, r, RED_WOOD, 0xd0402bff, 0.05f);
+        noise(p, r, SNOW_TILE, 0xeef3fbff, 0.03f);
+        noise(p, r, ASH_TILE, 0x5f6c94ff, 0.07f);
+        noise(p, r, FAR_WOOD_TILE, 0x4c6f78ff, 0.10f);
+        noise(p, r, PINE_TILE, 0x3c6b4eff, 0.18f);
+        noise(p, r, FAR_GRASS_TILE, 0x6fa45aff, 0.08f);
+        noise(p, r, PETAL_GRASS, 0x5b9a3cff, 0.10f);
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
-                int row = y / 4;
-                boolean joint = y % 4 == 3 || (x + row % 2 * 4) % 8 == 7;
-                dot(p, BRICK, x, y, shade(joint ? 0xb79a6cff : 0xd6b47cff, 0.94f + r.nextFloat() * 0.10f));
-                dot(p, TILE_BLUE, x, y, tileBlue(x, y, r));
-                dot(p, TILE_STAR, x, y, tileStar(x, y));
-                dot(p, DOME, x, y, shade(x % 4 == 3 ? 0x1d8f97ff : y % 8 == 7 ? 0x9fe3dcff : 0x2bb3b5ff, 0.94f + r.nextFloat() * 0.10f));
+                // Blossom is many small flowers: light ones, deep ones, and a few gaps between them.
+                int kind = r.nextInt(20);
+                dot(p, BLOSSOM, x, y, shade(kind < 9 ? 0xf8bfd3ff : kind < 15 ? 0xf3a8c4ff : kind < 18 ? 0xffe3ecff : 0xd97fa4ff, 0.97f + r.nextFloat() * 0.06f));
+                dot(p, BLOSSOM_DEEP, x, y, shade(kind < 9 ? 0xeb94b5ff : kind < 15 ? 0xdd7fa4ff : kind < 18 ? 0xf8bfd3ff : 0xb9608aff, 0.97f + r.nextFloat() * 0.06f));
+                if (r.nextInt(5) == 0) {
+                    dot(p, PETAL_GRASS, x, y, r.nextBoolean() ? 0xf8c6d8ff : 0xf0a4c0ff);
+                }
+            }
+            float stripe = 0.86f + r.nextFloat() * 0.2f;
+            for (int x = 0; x < SIZE; x++) {
+                dot(p, BARK, x, y, shade(0x4a332cff, stripe * (y % 5 == 4 && x % 7 < 4 ? 0.78f : 1) + r.nextFloat() * 0.06f));
+            }
+        }
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
                 int edge = Math.min(Math.min(x, y), Math.min(15 - x, 15 - y));
                 dot(p, LANTERN, x, y, edge == 0 || x == 7 && edge < 3 || y == 7 && edge < 3 ? 0x5b4630ff : edge < 3 ? 0xffc65cff : 0xfff0b8ff);
-                dot(p, CARPET, x, y, carpet(x, y));
             }
         }
         Texture t = new Texture(p);
         t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         p.dispose();
         return t;
-    }
-
-    private static int tileBlue(int x, int y, Random r) {
-        if (x % 8 == 7 || y % 8 == 7) {
-            return 0x143d7aff;
-        }
-        return shade((x / 8 + y / 8) % 2 == 0 ? 0x1f63b8ff : 0x2a8fc4ff, 0.95f + r.nextFloat() * 0.08f);
-    }
-
-    /** An eight-pointed star, the pattern seen on old buildings all over Uzbekistan. */
-    private static int tileStar(int x, int y) {
-        int dx = Math.abs(x * 2 - 15);
-        int dy = Math.abs(y * 2 - 15);
-        boolean square = Math.max(dx, dy) <= 9;
-        boolean diamond = dx + dy <= 13;
-        if (dx + dy <= 4) {
-            return 0xf4c95dff;
-        }
-        if (square && diamond) {
-            return 0xf2efe2ff;
-        }
-        return square || diamond ? 0x35c4bfff : 0x17498fff;
-    }
-
-    private static int carpet(int x, int y) {
-        int edge = Math.min(Math.min(x, y), Math.min(15 - x, 15 - y));
-        if (edge == 0) {
-            return 0x5a1420ff;
-        }
-        if (edge == 1) {
-            return 0xe6c98aff;
-        }
-        int d = Math.abs(x * 2 - 15) + Math.abs(y * 2 - 15);
-        return d < 6 ? 0xe6c98aff : d < 12 ? 0x24407cff : 0xa3263aff;
     }
 
     private static void planks(Pixmap p, Random r) {

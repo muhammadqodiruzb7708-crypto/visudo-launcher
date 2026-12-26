@@ -1,14 +1,20 @@
 package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.BuildInfo;
+import dev.visudo.launcher.core.Launcher.Recent;
 import dev.visudo.launcher.core.Visudo;
 
-/** The first screen: a pane of glass on the left, the player on the right. */
+/** The first screen: straight into a world or a server on the left, the player and Patrick on the right. */
 final class HomeView extends View {
+    /** What to go on with; null until it is known, and when there is nothing yet. */
+    private Recent recent;
+    private boolean asked;
+    /** Only for the demo of a test build. */
     private String version;
 
     HomeView(LauncherApp app) {
@@ -21,70 +27,113 @@ final class HomeView extends View {
     }
 
     @Override
+    View fresh() {
+        return new HomeView(app);
+    }
+
+    @Override
     void build(Table root) {
         Theme t = app.theme();
         Account account = app.launcher.accounts().current();
         Visudo.Profile visudo = app.launcher.visudo().current();
-
         boolean touch = app.platform.touch();
+
         Table menu = new Table();
         menu.setBackground(t.panel);
-        menu.pad(18, 20, 20, 20);
+        menu.pad(16, 20, 20, 20);
         Table title = new Table();
         title.add(app.label("VISUDO", t.logo, Theme.TEXT)).left();
         title.add(app.label("LAUNCHER", t.small, Theme.ACCENT)).left().bottom().padLeft(8).padBottom(13).expandX();
-        menu.add(title).growX().colspan(2).padTop(-8).padBottom(touch ? 6 : 12).row();
+        menu.add(title).growX().padTop(-8).padBottom(touch ? 4 : 10).row();
+        menu.add(main(account)).growX().height(76).padBottom(10).row();
 
-        TextButton play = app.iconButton(Icons.PLAY, account == null && BuildInfo.DEMO ? "O'ynash (demo)" : "O'ynash", t.primary, () -> {
-            if (version != null) {
-                Dialogs.start(app, p -> app.launcher.play(version, p));
-            }
-        });
-        TextButton choose = app.button(version == null ? "..." : version, t.chipButton, () -> Dialogs.version(app, "Qaysi versiya?",
-                null, app.launcher::choices, picked -> {
-                    app.launcher.settings().playVersion = picked == null ? "" : picked;
-                    Dialogs.save(app);
-                    app.home();
-                }));
-        Table first = new Table();
-        first.add(play).grow();
-        first.add(choose).width(104).growY().padLeft(10);
-        menu.add(first).growX().height(58).colspan(2).padBottom(10).row();
-        float tall = touch ? 86 : 96;
-        menu.add(app.tile(Icons.WORLD, "Yakka o'yin", () -> app.open(new WorldsView(app)))).size(170, tall);
-        menu.add(app.tile(Icons.SERVER, "Serverlar", () -> app.open(new ServersView(app)))).size(170, tall).padLeft(10).row();
-        menu.add(app.tile(Icons.MODS, "Modlar", () -> app.open(new ContentView(app)))).size(170, tall).padTop(10);
-        menu.add(app.tile(Icons.SETTINGS, "Sozlamalar", () -> app.open(new SettingsView(app)))).size(170, tall).padTop(10).padLeft(10).row();
+        Table big = new Table();
+        float tall = touch ? 88 : 96;
+        big.add(app.tile(Icons.PLUS, "Yangi olam", () -> app.open(new NewWorldView(app)))).height(tall).growX().uniformX();
+        big.add(app.tile(Icons.ENTER, "Serverga kirish", () -> app.open(new ServersView(app)))).height(tall).growX().uniformX().padLeft(10);
+        menu.add(big).growX().padBottom(10).row();
 
-        root.pad(touch ? 14 : 20, touch ? 36 : 40, touch ? 8 : 12, touch ? 24 : 22);
+        Table small = new Table();
+        small(small, Icons.WORLD, "Olamlar", () -> app.open(new WorldsView(app)));
+        small(small, Icons.MODS, "Modlar", () -> app.open(new ContentView(app)));
+        small(small, Icons.SETTINGS, "Sozlash", () -> app.open(new SettingsView(app)));
+        menu.add(small).growX().row();
+
+        root.pad(touch ? 14 : 20, touch ? 30 : 40, touch ? 8 : 12, touch ? 22 : 22);
         Table top = new Table();
         top.add().growX();
-        if (account == null && visudo == null) {
-            top.add(app.iconButton(Icons.USER, "Akkauntga kirish", t.chipButton, () -> app.open(new AccountView(app)))).height(40);
-        } else {
-            // The game knows the player by the Minecraft name, so that one comes first.
-            top.add(app.iconButton(Icons.USER, account != null ? account.name() : visudo.name(), t.chipButton,
-                    () -> app.open(new AccountView(app)))).height(40);
-        }
+        boolean nobody = account == null && visudo == null;
+        // The game knows the player by the Minecraft name, so that one comes first.
+        top.add(app.iconButton(Icons.USER, nobody ? "Akkauntga kirish" : account != null ? account.name() : visudo.name(), t.chipButton,
+                () -> app.open(new AccountView(app)))).height(40);
         if (!touch) {
             // A phone app is left with the phone's own gesture.
             top.add(app.iconButton(Icons.LEAVE, "", t.chipButton, () -> Gdx.app.exit())).size(44, 40).padLeft(8);
         }
         Table side = new Table();
         side.add(top).growX().expandY().top().row();
-        Table note = new Table();
-        note.setBackground(t.chip);
-        note.add(app.label(BuildInfo.NAME + " " + BuildInfo.VERSION + "  ·  Rasmiy Minecraft mahsuloti emas", t.small, Theme.MUTED)).right().row();
-        note.add(app.label("Mojang yoki Microsoft bilan bog'liq emas", t.small, Theme.MUTED)).right();
-        side.add(note).right();
-        root.add(menu).left().center();
+        Label note = app.label(BuildInfo.NAME + " " + BuildInfo.VERSION + "  ·  Mojang yoki Microsoft mahsuloti emas", t.small, Theme.TEXT);
+        Table chip = new Table();
+        chip.setBackground(t.tag);
+        chip.add(note).pad(1, 4, 1, 4);
+        side.add(chip).right();
+        root.add(menu).width(touch ? 372 : 388).left().center();
         root.add(side).grow();
 
-        if (version == null) {
-            app.jobs.run(app.launcher::playVersion, v -> {
-                version = v;
-                choose.setText(v);
-            }, message -> app.say(message, Theme.BAD));
+        if (!asked) {
+            asked = true;
+            app.jobs.run(app.launcher::recent, r -> {
+                recent = r;
+                app.refreshed(this);
+            }, message -> { });
+            if (account == null && BuildInfo.DEMO) {
+                app.jobs.run(app.launcher::playVersion, v -> {
+                    version = v;
+                    app.refreshed(this);
+                }, message -> app.say(message, Theme.BAD));
+            }
         }
+    }
+
+    /** The big button: on with the last world or server, or the first world. */
+    private TextButton main(Account account) {
+        if (recent != null && recent.world() != null) {
+            return hero("Davom etish", recent.world().name() + "  ·  " + recent.world().version(),
+                    () -> Dialogs.start(app, p -> app.launcher.openWorld(recent.world(), recent.world().version(), p)));
+        }
+        if (recent != null) {
+            return hero("Davom etish", recent.server().name(), () -> Dialogs.start(app, p -> app.launcher.joinServer(recent.server(), p)));
+        }
+        if (account == null && BuildInfo.DEMO) {
+            return hero("Demo olamga kirish", "Rasmiy sinov olami" + (version == null ? "" : "  ·  " + version), () -> {
+                if (version != null) {
+                    Dialogs.start(app, p -> app.launcher.play(version, p));
+                }
+            });
+        }
+        return account == null ? hero("Boshlash", "Avval akkauntga kiring", () -> app.open(new AccountView(app)))
+                : hero("Birinchi olamni yaratish", "Bir daqiqada tayyor", () -> app.open(new NewWorldView(app)));
+    }
+
+    private TextButton hero(String title, String text, Runnable action) {
+        Theme t = app.theme();
+        TextButton b = app.button(title, t.primary, action);
+        b.clearChildren();
+        b.add(app.sign(Icons.PLAY, t.iconBig, Theme.INK)).padLeft(6).padRight(14);
+        Table words = new Table();
+        words.add(app.label(title, t.title, Theme.INK)).left().row();
+        words.add(app.shortened(text, t.small, Theme.INK)).left().growX().minWidth(0).padTop(-2);
+        b.add(words).growX().minWidth(0);
+        return b;
+    }
+
+    private void small(Table to, String sign, String text, Runnable action) {
+        Theme t = app.theme();
+        TextButton b = app.button(text, t.normal, action);
+        b.clearChildren();
+        b.add(app.sign(sign, t.icon, Theme.ACCENT)).padBottom(4).row();
+        b.add(app.label(text, t.small, Theme.TEXT));
+        boolean first = to.getCells().size == 0;
+        to.add(b).height(62).growX().uniformX().padLeft(first ? 0 : 10);
     }
 }

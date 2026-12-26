@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
@@ -54,7 +55,12 @@ public final class LauncherApp extends ApplicationAdapter {
     private Consumer<Table> overlayContent;
     private Runnable overlayBack;
     private Label toast;
+    private final Table[] names = new Table[2];
+    private final Vector3 place = new Vector3();
     private float watch;
+    private float measured;
+    private int frames;
+    private boolean warm;
 
     /** @param fixedHour hour of the day the scene stays at, or a negative number to follow the clock */
     public LauncherApp(Launcher launcher, Platform platform, float fixedHour) {
@@ -81,8 +87,8 @@ public final class LauncherApp extends ApplicationAdapter {
 
             @Override
             public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
-                if (overlay == null && scene.touchesFigure(x / stage.getWidth() * 2 - 1, y / stage.getHeight() * 2 - 1)) {
-                    scene.avatar.wave();
+                if (overlay == null && event.getTarget() == stage.getRoot()) {
+                    scene.tap(x / stage.getWidth() * 2 - 1, y / stage.getHeight() * 2 - 1);
                 }
                 if (!(event.getTarget() instanceof TextField)) {
                     stage.setKeyboardFocus(null);
@@ -111,6 +117,13 @@ public final class LauncherApp extends ApplicationAdapter {
         root.addAction(Actions.fadeIn(0.18f));
     }
 
+    /** Something a screen has asked for is there: shows it, unless the player has gone on. */
+    void refreshed(View asker) {
+        if (view == asker) {
+            rebuild();
+        }
+    }
+
     void home() {
         open(new HomeView(this));
     }
@@ -129,6 +142,11 @@ public final class LauncherApp extends ApplicationAdapter {
         Label message = toast != null && toast.getStage() != null ? toast : null;
         clearStage();
         overlay = null;
+        names[0] = nameTag(playerName(), Theme.TEXT);
+        names[1] = nameTag(Patrick.NAME, Theme.GOLD);
+        for (Table name : names) {
+            stage.addActor(name);
+        }
         root = new Table();
         root.setFillParent(true);
         stage.addActor(root);
@@ -151,6 +169,36 @@ public final class LauncherApp extends ApplicationAdapter {
         }
         if (message != null) {
             stage.addActor(message);
+        }
+    }
+
+    private Table nameTag(String text, Color color) {
+        Table tag = new Table();
+        tag.setBackground(theme.tag);
+        tag.add(label(text, theme.button, color)).pad(1, 3, 1, 3);
+        tag.pack();
+        tag.setTouchable(Touchable.disabled);
+        tag.setVisible(false);
+        return tag;
+    }
+
+    /** The name the player has in the game, else the one of the Visudo profile. */
+    private String playerName() {
+        Account a = launcher.accounts().current();
+        if (a != null) {
+            return a.name();
+        }
+        return launcher.visudo().current() != null ? launcher.visudo().current().name() : "O'yinchi";
+    }
+
+    /** Keeps the names above the heads while the camera and the figures move. */
+    private void placeNames() {
+        for (int i = 0; i < names.length; i++) {
+            scene.nameOf(i == 1, place);
+            Table tag = names[i];
+            tag.setVisible(place.z > 0.02f);
+            tag.getColor().a = place.z;
+            tag.setPosition(place.x * stage.getWidth() - tag.getWidth() / 2, place.y * stage.getHeight());
         }
     }
 
@@ -367,8 +415,7 @@ public final class LauncherApp extends ApplicationAdapter {
                 if (g.problem() != null) {
                     Dialogs.crashed(this, g);
                 } else if (overlay == null) {
-                    // Worlds may have changed while playing.
-                    open(view);
+                    open(view.fresh());
                 }
             }
         }
@@ -430,8 +477,32 @@ public final class LauncherApp extends ApplicationAdapter {
         rebuild();
     }
 
+    /**
+     * Keeps the menu smooth on slow phones: when it cannot hold about 40 pictures a second for a while, the scene first
+     * goes without its mirror in the lake, then is drawn a little coarser. The text above it stays sharp.
+     */
+    private void ease(float dt) {
+        measured += dt;
+        frames++;
+        if (measured < 3) {
+            return;
+        }
+        // The first seconds, while everything is loaded, say nothing.
+        if (warm && frames / measured < 40) {
+            if (scene.mirrored()) {
+                scene.mirrored(false);
+            } else {
+                glass.coarse();
+            }
+        }
+        warm = true;
+        measured = 0;
+        frames = 0;
+    }
+
     @Override
     public void render() {
+        ease(Gdx.graphics.getDeltaTime());
         float dt = Math.min(0.1f, Gdx.graphics.getDeltaTime());
         int w = Gdx.graphics.getWidth();
         int h = Gdx.graphics.getHeight();
@@ -441,6 +512,7 @@ public final class LauncherApp extends ApplicationAdapter {
         scene.update(dt, Gdx.input.getX() * 2f / w - 1, 1 - Gdx.input.getY() * 2f / h);
         glass.behind(scene, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         watchGames(dt);
+        placeNames();
         stage.act(dt);
         stage.draw();
     }

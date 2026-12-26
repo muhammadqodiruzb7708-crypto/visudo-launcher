@@ -1,9 +1,12 @@
 package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import dev.visudo.launcher.core.LanGames;
 import dev.visudo.launcher.core.Launcher.Probe;
 import dev.visudo.launcher.core.Servers.Server;
 import java.util.HashMap;
@@ -15,8 +18,35 @@ final class ServersView extends View {
     private final Map<String, Probe> answers = new HashMap<>();
     private final Map<String, String> problems = new HashMap<>();
 
+    /** Listens for worlds opened to LAN while this screen is open; null when the network does not allow it. */
+    private LanGames lan;
+    private boolean listening;
+    private List<LanGames.Game> friends = List.of();
+
     ServersView(LauncherApp app) {
         super(app);
+    }
+
+    @Override
+    void closed() {
+        listening = false;
+        app.platform.lan(false);
+        if (lan != null) {
+            lan.close();
+            lan = null;
+        }
+    }
+
+    private void listen() {
+        listening = true;
+        app.platform.lan(true);
+        app.jobs.run(app.launcher::lanGames, l -> {
+            if (listening) {
+                lan = l;
+            } else {
+                l.close();
+            }
+        }, message -> { });
     }
 
     @Override
@@ -27,24 +57,55 @@ final class ServersView extends View {
     @Override
     void build(Table root) {
         Theme t = app.theme();
-        Table head = app.header(root, "Serverlar");
+        if (!listening) {
+            listen();
+        }
+        Table head = app.header(root, "Serverga kirish");
         head.add(app.button("Yangilash", t.normal, () -> app.open(new ServersView(app)))).width(150).height(44).padRight(8);
         head.add(app.iconButton(Icons.PLUS, "Server", t.primary, () -> Dialogs.server(app, app::rebuild))).width(150).height(44);
 
         Table list = new Table();
         list.top();
+        lanRows(list);
         List<Server> servers = app.launcher.servers().all();
         if (servers.isEmpty()) {
             list.add(app.wrapped("Server qo'shing: launcher uning versiyasini o'zi aniqlaydi, yuklab oladi va sizni kiritadi.",
                     t.body, Theme.MUTED)).growX().pad(30);
         }
         for (Server s : servers) {
-            list.add(row(s)).growX().padBottom(8).padRight(10).row();
+            list.add(row(s, false)).growX().padBottom(8).padRight(10).row();
         }
-        root.add(app.scroll(list)).grow();
+        ScrollPane pane = app.scroll(list);
+        root.add(pane).grow();
+        // Friends come and go while the screen is open.
+        pane.addAction(Actions.forever(Actions.sequence(Actions.delay(1), Actions.run(() -> {
+            List<LanGames.Game> now = lan == null ? List.of() : lan.now();
+            if (!now.equals(friends)) {
+                friends = now;
+                app.rebuild();
+            }
+        }))));
     }
 
-    private Table row(Server s) {
+    /** Worlds that friends in the same network have opened. */
+    private void lanRows(Table list) {
+        Theme t = app.theme();
+        Table title = new Table();
+        title.add(app.sign(Icons.LAN, t.icon, Theme.ACCENT)).padRight(8);
+        title.add(app.label("Yaqindagi do'stlar (LAN)", t.button, Theme.TEXT));
+        list.add(title).left().padBottom(6).row();
+        if (friends.isEmpty()) {
+            list.add(app.wrapped("Bir Wi-Fi'dagi do'stingiz olamini LAN'ga ochsa, shu yerda o'zi chiqadi. O'yinda: Esc (Pauza) → \"Open to LAN\".",
+                    t.small, Theme.MUTED)).growX().padBottom(12).row();
+        }
+        for (LanGames.Game g : friends) {
+            list.add(row(new Server(g.name().isEmpty() ? g.address() : g.name(), g.address(), null), true)).growX().padBottom(8).padRight(10).row();
+        }
+        list.add(app.label("Serverlar", t.button, Theme.TEXT)).left().padTop(4).padBottom(6).row();
+    }
+
+    /** @param friend true for a world of the local network: it is not kept in the list */
+    private Table row(Server s, boolean friend) {
         Theme t = app.theme();
         Table row = new Table();
         row.setBackground(t.card);
@@ -55,11 +116,17 @@ final class ServersView extends View {
         text.add(line).growX().minWidth(0).left().row();
         text.add(players).left();
         row.add(text).growX().minWidth(0);
-        TextButton chip = app.button(s.version() == null ? "avto" : s.version(), t.chipButton, () -> pick(s));
+        TextButton chip = app.button(s.version() == null ? "avto" : s.version(), t.chipButton, () -> {
+            if (!friend) {
+                pick(s);
+            }
+        });
         row.add(chip).height(38).minWidth(110).padLeft(10);
         row.add(app.button("Kirish", t.primary, () -> Dialogs.start(app, p -> app.launcher.joinServer(s, p)))).width(120).height(44).padLeft(8);
-        row.add(app.button("X", t.quiet, () -> Dialogs.confirm(app, "Serverni o'chirish", s.name() + " ro'yxatdan olib tashlanadi.",
-                "Olib tashlash", () -> remove(s)))).width(40).height(44).padLeft(4);
+        if (!friend) {
+            row.add(app.button("X", t.quiet, () -> Dialogs.confirm(app, "Serverni o'chirish", s.name() + " ro'yxatdan olib tashlanadi.",
+                    "Olib tashlash", () -> remove(s)))).width(40).height(44).padLeft(4);
+        }
 
         Runnable show = () -> {
             Probe p = answers.get(s.address());
