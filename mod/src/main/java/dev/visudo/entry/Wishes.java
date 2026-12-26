@@ -15,6 +15,8 @@ final class Wishes {
     static final boolean FLIGHT = is("flight");
     /** The game was started for a server: whoever leaves it goes back to the launcher. */
     static final boolean BACK = is("back");
+    /** The world shall be open to others from the start, as if the player had pressed "Open to LAN". */
+    static final boolean LAN = is("lan");
     /** The launcher wants to know how fluent the game is. */
     static final boolean PACE = is("pace");
 

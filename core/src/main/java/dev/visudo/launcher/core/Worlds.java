@@ -60,7 +60,8 @@ public final class Worlds {
             return List.of();
         }
         try (Stream<Path> dirs = Files.list(saves)) {
-            return dirs.filter(d -> Files.isRegularFile(d.resolve("level.dat"))).toList();
+            // The world of a room is only opened through its room: otherwise it would go two ways.
+            return dirs.filter(d -> !d.getFileName().toString().startsWith(Rooms.FOLDER) && Files.isRegularFile(d.resolve("level.dat"))).toList();
         }
     }
 

@@ -49,7 +49,7 @@ public final class GameCompanion implements Companion {
         }
         try {
             tunnel = new Tunnel(note.tunnel(), code -> main.post(() -> Toast.makeText(screen,
-                    "Olamingiz do'stlarga ochildi. Kod: " + code, Toast.LENGTH_LONG).show()));
+                    note.tunnel().room() != null ? "Xona ochildi, do'stlaringiz kira oladi" : "Olamingiz do'stlarga ochildi. Kod: " + code, Toast.LENGTH_LONG).show()));
         } catch (IOException e) {
             Toast.makeText(screen, "Do'stlar bilan aloqa ochilmadi: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }

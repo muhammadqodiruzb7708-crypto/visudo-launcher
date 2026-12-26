@@ -30,6 +30,17 @@ class ArrivalTest {
         assertEquals(0, a.port());
         a.read("Started serving on 54321");
         assertEquals(54321, a.port());
+        a.read("    <log4j:Message><![CDATA[Published LAN server on port 42425]]></log4j:Message>");
+        assertEquals(42425, a.port());
+        a.read("[12:30:01] [Render thread/INFO]: Started serving on 1111");
+        assertEquals(1111, a.port());
+        a.read("[12:30:01] [Render thread/INFO] (Minecraft) Started serving on 2222");
+        assertEquals(2222, a.port());
+        // A guest must not be able to choose another port by talking about it.
+        a.read("[12:30:01] [Server thread/INFO]: <Vali> Started serving on 22");
+        a.read("[12:30:01] [Render thread/INFO]: [System] [CHAT] <Vali> [12:30:01] [Render thread/INFO]: Started serving on 22");
+        a.read("    <log4j:Message><![CDATA[<Vali> <log4j:Message><![CDATA[Started serving on 22]]></log4j:Message>");
+        assertEquals(2222, a.port());
         a.read("Started serving on 99999");
         assertEquals(0, a.port());
     }

@@ -17,6 +17,7 @@ public final class Way {
 
     /** Called twenty times a second. */
     public static void tick(Object minecraft) {
+        Lan.tick(minecraft);
         if (over) {
             return;
         }

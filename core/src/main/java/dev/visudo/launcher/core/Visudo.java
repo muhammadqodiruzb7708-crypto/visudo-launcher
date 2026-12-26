@@ -44,7 +44,7 @@ public final class Visudo {
 
     private final Path file;
     private final Path skin;
-    private final String server;
+    private volatile String server;
     private volatile Profile current;
 
     /** @param server address of the skin server, or empty when this build has none */
@@ -70,9 +70,30 @@ public final class Visudo {
         return online() ? server + "/csl/" : null;
     }
 
-    /** A page that hands a set of mods over to the launcher, or null. */
-    String setPage() {
-        return online() ? server + "/set" : null;
+    /** A page that hands something over to the launcher ("set", "room"), or null. */
+    String page(String kind) {
+        return online() ? server + "/" + kind : null;
+    }
+
+    /** Goes over to another server; a profile that has no key yet gets one there when it is needed. */
+    synchronized void use(String address) {
+        server = address.replaceAll("/+$", "");
+    }
+
+    /** A key opens the profile only on the server that made it: after a move the profile gets a new one. */
+    synchronized void moved() throws IOException, LauncherException {
+        Profile p = current;
+        if (p == null || p.key() == null || !online()) {
+            return;
+        }
+        try {
+            call("GET", "/v1/me", null, p.key());
+        } catch (Refused e) {
+            if (!e.unknown()) {
+                throw e;
+            }
+            keep(new Profile(p.name(), null, p.slim(), skin() != null, null));
+        }
     }
 
     /** The player's skin picture, or null when none was chosen. */
@@ -210,7 +231,34 @@ public final class Visudo {
      * @param world the world to join, or null
      */
     Tunnel.Plan plan(String name, String version, Share share, String world) throws IOException, LauncherException {
-        return new Tunnel.Plan(server, key(), name, version, share == Share.ALL, world, world == null ? 0 : Tunnel.freePort());
+        return new Tunnel.Plan(server, key(), name, version, share == Share.ALL, world, world == null ? 0 : Tunnel.freePort(), null, null);
+    }
+
+    /** The world of a room: found through the room only, whoever may see the player's other worlds. */
+    Tunnel.Plan plan(Rooms.Room room, String lease) throws IOException, LauncherException {
+        return new Tunnel.Plan(server, key(), room.name(), room.version(), false, null, 0, room.code(), lease);
+    }
+
+    JsonObject call(String method, String path, JsonObject body) throws IOException, LauncherException {
+        return call(method, path, body, key());
+    }
+
+    byte[] bytes(String path) throws IOException, LauncherException {
+        return Http.getBytes(server + path, key());
+    }
+
+    /** Sends a piece of a file; a line that breaks is tried again. */
+    void put(String path, byte[] data) throws IOException, LauncherException {
+        IOException last = null;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            try {
+                answer(Http.send("PUT", server + path, "application/octet-stream", data, key()));
+                return;
+            } catch (IOException e) {
+                last = e;
+            }
+        }
+        throw last;
     }
 
     /** Forgets the profile on this device; on the server it stays. */
@@ -242,7 +290,7 @@ public final class Visudo {
             throw new IOException("Visudo server: HTTP " + r.status(), e);
         }
         if (r.status() >= 400 && r.status() < 500) {
-            throw new LauncherException(Json.str(o, "error", "Visudo serveri rad etdi (" + r.status() + ")."));
+            throw new Refused(r.status(), Json.str(o, "error", "Visudo serveri rad etdi (" + r.status() + ")."));
         }
         if (!r.ok()) {
             throw new IOException("Visudo server: HTTP " + r.status());

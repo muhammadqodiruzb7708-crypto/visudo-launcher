@@ -12,6 +12,8 @@
 - Visudo akkaunt faqat ism va skin: u o'yinni ochmaydi. Serverga parol, e-pochta yoki Microsoft tokeni yuborilmaydi; skin faqat Mojang tasdiqlagan Minecraft nomida ko'rsatiladi.
 - Uzoqdan o'ynash (`Tunnel`) faqat baytlarni o'tkazadi. O'yinning akkaunt tekshiruvi o'chirilmaydi va aylanib o'tilmaydi.
 - `mod` o'yin klasslarini faqat nom bilan topadi (reflection). Yangi versiyada nom o'zgarsa, mod jim o'chishi va o'yin odatdagidek ochilishi kerak.
+- Xona fayllari boshqa o'yinchidan keladi: faqat `RoomFiles.allowed` dagi nomlar olinadi (datapack yo'q), har bo'lak SHA-256 bilan tekshiriladi. Xonadagi `lease` ham kalit, jurnalga yozilmaydi.
+- Do'stlar ulanadigan port faqat o'yinning o'z jurnal satridan olinadi (`Arrival.SERVING`): chatdagi matn uni o'zgartira olmasligi kerak.
 - Do'stdan kelgan to'plam havolasi ishonchsiz: undan faqat versiya, yuklovchi nomi va Modrinth raqamlari olinadi, nom va fayl manzillari Modrinth'dan so'raladi, o'rnatishdan oldin o'yinchidan so'raladi.
 - Mojang rasmlari, logotipi, shriftlari, musiqasi va boshqa modlarning kodi olinmaydi.
 - Token va kalitlar repozitoriyga, jurnalga yoki xato matniga tushmaydi.

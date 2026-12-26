@@ -23,12 +23,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- A set of mods from a friend. -->
+            <!-- A set of mods or a room from a friend, and Microsoft's page coming back. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="visudo" android:host="set" />
+                <data android:scheme="visudo" android:host="room" />
+                <data android:scheme="visudo" android:host="login" />
             </intent-filter>
             <intent-filter android:label="Modlar to'plamini olish">
                 <action android:name="android.intent.action.SEND" />
