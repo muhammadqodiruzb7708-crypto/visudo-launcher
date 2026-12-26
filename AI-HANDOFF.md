@@ -2,6 +2,18 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-26, 0.8.0
+
+- **Xonalar**: `Rooms` (server bilan gaplashadi, `rooms.json`), `RoomFiles` (olamni 1 MB li bo'laklarga bo'ladi, faqat o'zgarganini yuboradi), `Launcher.enterRoom/hostRoom/saveRooms`, `RoomsView`. Serverda `Room` Durable Object: `lease` olgan o'yinchigina yozadi, qolganlar `guest` bo'lib `Tunnel` orqali kiradi. Olam `saves/visudo-room-<kod>` da, Olamlar ro'yxatida ko'rinmaydi. Berishdan oldin `level.dat` dan `Player` va `singleplayer_uuid` olib tashlanadi (`Nbt.strip`, qolgan baytlar o'zgarmaydi), shunda keyingi o'yinchi avvalgisining narsalari bilan uyg'onmaydi.
+- `mod`: `Lan` olamni o'zi LAN'ga ochadi (`lan=true`). 26.3+ da `publishServer` boshqa parametr oladi, ikkalasi ham bor.
+- **Kirish**: `MicrosoftLogin.page/finish` brauzer orqali (authorization code + PKCE). Kompyuterda javob `http://localhost:<port>` ga, telefonda `visudo://login` ga keladi. Savol `login.json` da turadi, launcher yopilib qolsa ham ishlaydi. Kod usuli qoldi. Ilova raqami va server manzili launcherda yoziladi (`Settings.clientId`, `Settings.server`).
+- **Patrick**: 4 xil yuz, qo'rqib sakraydi, keyin kuladi. Ovozi egasi bergan yozuvning boshidan.
+- **Topilgan xatolar**: 26.3 dan boshlab o'yin jurnalga "Published LAN server on port" yozadi, eski "Started serving on" emas, shuning uchun uzoqdagi LAN u yerda ishlamas edi. Yana: port satri chatdan ham o'qilar edi, mehmon uni boshqa portga burishi mumkin edi. Endi faqat o'yinning o'z satri olinadi.
+
+Tekshirildi (Linux, demo, haqiqiy o'yin, workerd): xona 1.20.1, 1.21.1, 1.21.11, 26.4.1 da ochildi va o'zi LAN'ga chiqdi; 1.21.1 va 26.4.1 da olam bir launcherdan ikkinchisiga va qaytib o'tdi, o'yinchining joyi saqlandi; ikkinchi launcher tunnel orqali server javobini oldi; o'yin majburan yopilganda olam keyin yuborildi; boshqa o'yinchi olib qo'ygan holatda nusxa qoldi. Kirish soxta Microsoft/Xbox/Mojang serveri bilan sinaldi. `node --test` 6/6. Android 11 emulyatorida: taklif havolasi, xonalar ro'yxati, bir bosishda login.microsoftonline.com ochilishi va qaytish.
+
+**Tekshirilmadi:** ikki o'yinchi bitta xonada birga (ikkita akkaunt kerak), haqiqiy Microsoft kirishi, haqiqiy Cloudflare, telefonda xona olamining o'zi.
+
 ## Claude, `ai/launcher-core`, 2026-12-26, 0.7.0
 
 - Ovoz: `Ambience` (32 kHz, hammasi kodda: 8 akkord, qo'ng'iroqlar, shamol, tuynukka tushish shovqini, fazodagi guvillash) va `Sound` (o'z oqimi, jim turganda karnayni bo'shatadi). O'yin ko'ringanda, launcher orqaga o'tganda va o'yinchining o'z musiqasi yangrayotganda jim. `Settings.sound` foizda, bosh menyuda tugmasi bor.

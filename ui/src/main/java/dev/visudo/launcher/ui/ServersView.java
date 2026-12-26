@@ -137,7 +137,7 @@ final class ServersView extends View {
             title.add(app.button("Kod bilan kirish", t.chipButton, this::code)).height(36).padRight(10);
         }
         list.add(title).growX().padBottom(6).row();
-        String text = !visudo.online() ? "Visudo serveri hali ochilmagan. U ochilgach, LAN'ga ochilgan olamlar uzoqdan ham shu yerda ko'rinadi."
+        String text = !visudo.online() ? "Visudo serveri hali ulanmagan. U ulangach, LAN'ga ochilgan olamlar uzoqdan ham shu yerda o'zi chiqadi, mod kerak emas."
                 : visudo.current() == null ? "Uzoqdagi do'stlar bilan o'ynash uchun Visudo profilini oching (Akkaunt bo'limi)."
                 : farProblem != null ? farProblem
                 : far == null ? "Qidirilmoqda..."

@@ -2,11 +2,12 @@
 
 ## Egasi qiladi
 
-- [ ] Microsoft ilovasini ochish va Minecraft API ruxsatini so'rash (`docs/MICROSOFT-LOGIN.md`)
-- [ ] Visudo serverini ochish (skinlar va uzoqdagi do'stlar): bepul, telefon brauzeridan (`docs/VISUDO-SERVER.md`)
+- [ ] Microsoft ilovasini ochish, ikkita qaytish manzilini qo'shish va Minecraft API ruxsatini so'rash (`docs/MICROSOFT-LOGIN.md`)
+- [ ] Visudo serverini ochish (skinlar, xonalar va uzoqdagi do'stlar): bepul, telefon brauzeridan (`docs/VISUDO-SERVER.md`)
 - [ ] CurseForge API kaliti kerakmi, hal qilish: kalitni launcher ichiga qo'yib bo'lmaydi, kichik server kerak
 - [ ] Android uchun chiqarish kalitini yaratish
 - [ ] Litsenziya tanlash
+- [ ] Patrickning ovozi (`ui/src/main/resources/visudo/patrick.mp3.base64`): launcherni tarqatishdan oldin yozuv kimniki ekanini aniqlash
 - [ ] Logotipdagi creeper yuzi: tarqatishdan oldin o'z belgingizga almashtirish (Minecraft belgilarini logotipda ishlatishga Mojang qoidalari ruxsat bermaydi)
 
 ## Navbatda
@@ -21,6 +22,7 @@
 
 ## Tugagan
 
+- [x] Xonalar, brauzer orqali bir bosishda kirish, Patrickning ovozi va kulgisi, olamni o'zi LAN'ga ochish (0.8.0)
 - [x] Menyuda musiqa va shamol, serverdan chiqqanda qaytish, tasvir aniqligi FPS ga qarab, modlar to'plamini havola bilan yuborish (0.7.0)
 - [x] Qora tuynuk sahnasi, quyosh sistemasi, qora shisha, logo, kirish animatsiyasi, Visudo MQAH tugmalari, uzoqdagi LAN olamlari (0.6.0)
 - [x] Yangi sahna va Patrick, menyusiz kirish, LAN qidiruvi, mod to'plamlari, tez rejim (0.5.0)

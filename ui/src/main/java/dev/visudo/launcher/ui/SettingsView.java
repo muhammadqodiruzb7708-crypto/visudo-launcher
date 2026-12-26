@@ -74,7 +74,18 @@ final class SettingsView extends View {
                 app.rebuild();
             })).height(40).left().padRight(6);
         }
-        share.add().growX();
+        share.add().growX().row();
+        share.add(app.iconButton(s.lan ? Icons.YES : Icons.NO, "Olamlarim o'zi LAN'ga ochilsin", s.lan ? t.primary : t.line, () -> {
+            s.lan = !s.lan;
+            Dialogs.save(app);
+            app.rebuild();
+        })).height(40).left().colspan(4).padTop(6);
+
+        Table links = card(list, "Ulanishlar", "Visudo serveri: " + (app.launcher.visudo().online() ? "ulangan" : "yo'q")
+                + " · Microsoft ilova raqami: " + (app.launcher.accounts().enabled() ? "bor" : "yo'q"));
+        links.add(app.button("Visudo serveri", t.normal, () -> Dialogs.visudoServer(app))).height(42).left().padRight(6);
+        links.add(app.button("Ilova raqami", t.normal, () -> Dialogs.application(app))).height(42).left();
+        links.add().growX();
 
         Table skins = card(list, "Visudo skini o'yinda", "O'yinga CustomSkinLoader modi qo'yiladi; modsiz versiyaga Fabric ham qo'shiladi.");
         skins.add(toggle(s.skins, () -> {
