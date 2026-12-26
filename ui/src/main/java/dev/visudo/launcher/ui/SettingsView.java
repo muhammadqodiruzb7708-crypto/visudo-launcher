@@ -25,6 +25,11 @@ final class SettingsView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.SETTINGS;
+    }
+
+    @Override
     Scene.Shot shot() {
         return Scene.Shot.SETTINGS;
     }
@@ -44,7 +49,7 @@ final class SettingsView extends View {
         } else {
             computer(list, s);
         }
-        Table sound = card(list, "Musiqa va shamol", app.platform.touch() ? "Menyuda eshitiladi, o'yin ochilganda jim bo'ladi. O'zingiz musiqa eshitayotgan bo'lsangiz, xalaqit bermaydi."
+        Table sound = card(list, "Musiqa va shamol", app.platform.touch() ? "Menyuda eshitiladi, o'yin ochilganda jim bo'ladi. O'zingiz musiqa eshitayotgan bo'lsangiz, kuylar to'xtab, faqat tabiat ovozi past eshitiladi."
                 : "Menyuda eshitiladi, o'yin ochilganda jim bo'ladi.");
         int[] loud = {0, 30, 60, 100};
         String[] names = {"O'chiq", "Past", "O'rta", "Baland"};

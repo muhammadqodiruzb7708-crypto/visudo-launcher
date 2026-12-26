@@ -40,6 +40,11 @@ final class WorldsView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.WORLDS;
+    }
+
+    @Override
     boolean space() {
         return true;
     }
