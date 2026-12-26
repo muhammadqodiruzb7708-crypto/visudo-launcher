@@ -174,18 +174,6 @@ public final class LauncherApp extends ApplicationAdapter {
         shade.setTouchable(Touchable.disabled);
         shade.setVisible(false);
         stage.addActor(shade);
-        names.clear();
-        if (view.space()) {
-            for (Space.Planet p : space.planets()) {
-                names.add(nameTag(p.name(), p.kind() == Space.Kind.EMPTY ? Theme.GOLD : Theme.TEXT));
-            }
-        } else {
-            names.add(nameTag(playerName(), Theme.TEXT));
-            names.add(nameTag(Patrick.NAME, Theme.GOLD));
-        }
-        for (Table name : names) {
-            stage.addActor(name);
-        }
         root = new Table();
         root.setFillParent(true);
         stage.addActor(root);
@@ -203,6 +191,7 @@ public final class LauncherApp extends ApplicationAdapter {
             }
             view.build(page);
         }
+        nameEverybody();
         if (overlayContent != null) {
             showOverlay();
         }
@@ -229,6 +218,22 @@ public final class LauncherApp extends ApplicationAdapter {
         }
     }
 
+    /** Only now, because building a screen can change which worlds are around the sun. The names lie below the screen. */
+    private void nameEverybody() {
+        names.clear();
+        if (view.space()) {
+            for (Space.Planet p : space.planets()) {
+                names.add(nameTag(p.name(), p.kind() == Space.Kind.EMPTY ? Theme.GOLD : Theme.TEXT));
+            }
+        } else {
+            names.add(nameTag(playerName(), Theme.TEXT));
+            names.add(nameTag(Patrick.NAME, Theme.GOLD));
+        }
+        for (Table name : names) {
+            stage.getRoot().addActorAfter(shade, name);
+        }
+    }
+
     private Table nameTag(String text, Color color) {
         Table tag = new Table();
         tag.setBackground(theme.tag);
@@ -251,7 +256,7 @@ public final class LauncherApp extends ApplicationAdapter {
     /** Keeps the names above the heads while the camera and the figures move. */
     private void placeNames() {
         for (int i = 0; i < names.size(); i++) {
-            if (view.space() != through) {
+            if (view.space() != through || through && i >= space.planets().size()) {
                 place.z = 0;
             } else if (through) {
                 space.nameOf(i, place);

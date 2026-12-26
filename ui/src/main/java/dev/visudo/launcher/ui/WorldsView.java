@@ -54,6 +54,10 @@ final class WorldsView extends View {
     }
 
     private void show() {
+        if (app.view() != this) {
+            // The player has gone on before the list was read.
+            return;
+        }
         List<Space.Planet> planets = new ArrayList<>();
         onPage().forEach(w -> planets.add(planet(w)));
         planets.add(new Space.Planet("Yangi olam", 3, Space.Kind.EMPTY));
