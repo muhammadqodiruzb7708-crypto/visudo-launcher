@@ -13,7 +13,12 @@ public final class Arrival {
     public static final String SEEN = "[Visudo] in the world";
 
     private static final Pattern SPAWN = Pattern.compile("Preparing spawn area: (\\d{1,3})%");
-    private static final Pattern SERVING = Pattern.compile("Started serving on (\\d{1,5})");
+    /**
+     * Only where the game itself begins a line, with its time or in its XML form: friends reach the port that stands
+     * here, so nobody may be able to write such a line in the chat. The second wording is that of 26.3.
+     */
+    private static final Pattern SERVING = Pattern.compile("^\\s*(?:<log4j:Message><!\\[CDATA\\[|\\[[0-9:.]+\\] \\[[^\\[\\]<>]+\\](?::| \\([A-Za-z ]+\\):?) )?"
+            + "(?:Started serving on|Published LAN server on port) (\\d{1,5})(?!\\d)");
     private static final Pattern PACE = Pattern.compile("\\[Visudo\\] pace (\\d{1,4})");
     private static final Object[][] SIGNS = {
         {"Setting user:", 0.22f, "O'yin ochilmoqda"},
@@ -79,7 +84,7 @@ public final class Arrival {
     }
 
     private void port(String line) {
-        if (line.contains("Started serving on")) {
+        if (line.contains("serving on") || line.contains("Published LAN")) {
             Matcher m = SERVING.matcher(line);
             if (m.find()) {
                 int p = Integer.parseInt(m.group(1));

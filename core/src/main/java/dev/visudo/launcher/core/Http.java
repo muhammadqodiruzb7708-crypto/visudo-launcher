@@ -62,11 +62,18 @@ public final class Http {
     }
 
     public static byte[] getBytes(String url) throws IOException {
+        return getBytes(url, null);
+    }
+
+    static byte[] getBytes(String url, String bearer) throws IOException {
         IOException last = null;
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
             pause(attempt);
             try {
                 HttpURLConnection c = open(url);
+                if (bearer != null) {
+                    c.setRequestProperty("Authorization", "Bearer " + bearer);
+                }
                 try (InputStream in = body(c, url)) {
                     return readAll(in);
                 }
@@ -164,7 +171,7 @@ public final class Http {
         return hex(digest.digest());
     }
 
-    private static String hex(byte[] data) {
+    static String hex(byte[] data) {
         StringBuilder out = new StringBuilder();
         for (byte b : data) {
             out.append(Character.forDigit(b >> 4 & 15, 16)).append(Character.forDigit(b & 15, 16));

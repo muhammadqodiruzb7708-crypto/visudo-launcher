@@ -34,12 +34,14 @@ public final class Launcher {
     private final Accounts accounts;
     private final Visudo visudo;
     private final Servers servers;
+    private final Rooms rooms;
     private final Instances instances;
     private final List<GameSession> sessions = new ArrayList<>();
     private Versions versions;
     private Protocols protocols;
     private volatile String notice;
     private volatile String code;
+    private volatile Rooms.Room visited;
 
     public Launcher() {
         this(Os.CURRENT.defaultRoot(), Os.CURRENT.officialMinecraft(), Os.CURRENT, null);
@@ -52,10 +54,56 @@ public final class Launcher {
         this.os = os;
         this.engine = engine;
         this.settings = Settings.load(this.root.resolve("settings.json"));
-        this.accounts = new Accounts(this.root.resolve("account.json"), BuildInfo.MICROSOFT_CLIENT_ID);
-        this.visudo = new Visudo(this.root, BuildInfo.VISUDO_SERVER);
+        this.accounts = new Accounts(this.root, engine != null);
+        this.visudo = new Visudo(this.root, "");
+        useConnections();
+        this.rooms = new Rooms(this.root.resolve("rooms.json"), visudo);
         this.servers = new Servers(this.root.resolve("servers.json"));
         this.instances = new Instances(this.root.resolve("instances"));
+    }
+
+    /** What the player has typed in wins over what was built in. A damaged value is as good as none. */
+    private void useConnections() {
+        accounts.use(settings.clientId.isEmpty() ? BuildInfo.MICROSOFT_CLIENT_ID : settings.clientId);
+        String server = BuildInfo.VISUDO_SERVER;
+        try {
+            server = settings.server.isEmpty() ? server : Visudo.address(settings.server);
+        } catch (IllegalArgumentException e) {
+            notice = "Visudo serveri manzili noto'g'ri yozilgan.";
+        }
+        visudo.use(server);
+    }
+
+    /** Remembers the Microsoft application this launcher signs in with. Empty = the one that was built in. */
+    public void setClientId(String id) throws IOException, LauncherException {
+        String clean = id.strip().toLowerCase(Locale.ROOT);
+        if (!clean.isEmpty() && !clean.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")) {
+            throw new LauncherException("Ilova raqami shunday ko'rinadi: 1a2b3c4d-1111-2222-3333-444455556666.");
+        }
+        settings.clientId = clean;
+        saveSettings();
+        useConnections();
+    }
+
+    /** Remembers the address of the Visudo server after making sure that there is one. Empty = the one that was built in. */
+    public void setServer(String address) throws IOException, LauncherException {
+        String clean = address.strip().replaceAll("/+$", "");
+        if (!clean.isEmpty()) {
+            clean = clean.contains("://") ? clean : "https://" + clean;
+            try {
+                Visudo.address(clean);
+            } catch (IllegalArgumentException e) {
+                throw new LauncherException("Manzil shunday ko'rinadi: https://visudo.nomingiz.workers.dev");
+            }
+            Http.Response r = Http.send("GET", clean + "/v1/worlds", null, (String) null, null);
+            if (r.status() != 401 || !r.body().contains("Visudo")) {
+                throw new LauncherException("Bu manzilda Visudo serveri javob bermadi.");
+            }
+        }
+        settings.server = clean;
+        saveSettings();
+        useConnections();
+        visudo.moved();
     }
 
     /** Mod loaders that work here. */
@@ -89,6 +137,10 @@ public final class Launcher {
 
     public Accounts accounts() {
         return accounts;
+    }
+
+    public Rooms rooms() {
+        return rooms;
     }
 
     public Servers servers() {
@@ -262,6 +314,141 @@ public final class Launcher {
         return start(instances.get(world.version()), account, LaunchPlan.Target.server("127.0.0.1:" + plan.port(), world.name()), plan, progress);
     }
 
+    // --- rooms ---
+
+    /**
+     * Goes into a room: joins whoever has it open, or opens it for the others. Waits while somebody is just coming or
+     * going.
+     */
+    public GameSession enterRoom(Rooms.Room room, Progress progress) throws IOException, LauncherException {
+        return enterRoom(room, accounts.ready(), progress);
+    }
+
+    GameSession enterRoom(Rooms.Room room, Account account, Progress progress) throws IOException, LauncherException {
+        if (!NewWorld.supported(versions(), room.version())) {
+            throw new LauncherException("Xona " + room.version() + " uchun ochilgan, xonalar " + NewWorld.FIRST + " dan ishlaydi.");
+        }
+        // What is still here from the last time goes back first, else it would be lost.
+        saveRooms(progress);
+        while (true) {
+            progress.check();
+            Rooms.Entry entry = rooms.enter(room);
+            switch (entry.role()) {
+                case "guest" -> {
+                    visited = entry.room();
+                    return joinWorld(new Visudo.World(entry.world(), entry.host(), entry.room().name(), entry.room().version(), 0), progress);
+                }
+                case "host" -> {
+                    return hostRoom(entry, account, progress);
+                }
+                default -> progress.stage(entry.host() + (entry.state().equals("saving") ? " olamni saqlayapti, biroz kuting"
+                        : " xonani ochyapti, biroz kuting"));
+            }
+            try {
+                Thread.sleep(3000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrupted", e);
+            }
+        }
+    }
+
+    private GameSession hostRoom(Rooms.Entry entry, Account account, Progress progress) throws IOException, LauncherException {
+        Rooms.Room room = entry.room();
+        boolean started = false;
+        try {
+            Instances.Instance instance = instances.get(room.version());
+            if (instance.loader() == Loader.NONE) {
+                // Our own mod opens the world to the others, so nobody has to press anything.
+                instance = instances.withLoader(instance, Loader.FABRIC, Loaders.newest(Loader.FABRIC, room.version()));
+            } else if (instance.loader() != Loader.FABRIC && instance.loader() != Loader.QUILT) {
+                notice = instance.loader().title() + " bilan xona o'zi ochilmaydi: o'yinda Esc, \"Open to LAN\" ni bosing.";
+            }
+            Path world = instance.saves().resolve(room.folder());
+            if (RoomFiles.inUse(world)) {
+                throw new LauncherException("Bu xona shu qurilmada ochiq turibdi.");
+            }
+            if (entry.files().isEmpty()) {
+                FileTools.deleteTree(world);
+                NewWorld wish = room.world() != null ? room.world()
+                        : new NewWorld(room.name(), NewWorld.Mode.SURVIVAL, NewWorld.Difficulty.NORMAL, NewWorld.Kind.NORMAL, "", false, false);
+                wish.write(world, room.version(), prepare(instance, progress).jar(), NewWorld.split(versions(), room.version()));
+            } else {
+                rooms.download(entry, world, progress);
+                // Without this the next player would wake up as the last one, with that player's things.
+                Nbt.strip(world.resolve("level.dat"), Set.of("Player", "singleplayer_uuid"));
+            }
+            rooms.took(room, entry.lease());
+            GameSession session = start(instance, account, LaunchPlan.Target.world(room.folder(), room.name()),
+                    visudo.plan(room, entry.lease()), progress);
+            started = true;
+            return session;
+        } finally {
+            if (!started) {
+                try {
+                    rooms.leave(room, entry.lease());
+                } catch (IOException | LauncherException e) {
+                    // The server gives the room free by itself after a while.
+                    rooms.done(room.code());
+                }
+            }
+        }
+    }
+
+    /** True when the world of a room is here and nobody plays in it any more. */
+    public boolean roomsWait() throws IOException {
+        for (Rooms.Out out : rooms.out()) {
+            if (!RoomFiles.inUse(roomFolder(out)) && !running(out.version())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Path roomFolder(Rooms.Out out) throws IOException {
+        return instances.get(out.version()).saves().resolve(new Rooms.Room(out.code(), out.name(), out.version(), null).folder());
+    }
+
+    /** Sends the worlds of rooms back, so that the next player can go on with them. */
+    public void saveRooms(Progress progress) throws IOException, LauncherException {
+        synchronized (rooms) {
+            sendRooms(progress);
+        }
+    }
+
+    private void sendRooms(Progress progress) throws IOException, LauncherException {
+        for (Rooms.Out out : rooms.out()) {
+            Path world = roomFolder(out);
+            if (running(out.version()) || RoomFiles.inUse(world)) {
+                continue;
+            }
+            if (!Files.isRegularFile(world.resolve("level.dat"))) {
+                rooms.done(out.code());
+                continue;
+            }
+            try {
+                rooms.upload(out, world, progress);
+            } catch (Refused e) {
+                if (!e.forGood()) {
+                    throw e;
+                }
+                // Somebody else has gone on from the old state. What was played here is not thrown away.
+                Path saves = world.getParent();
+                String folder = NewWorld.folder(saves, out.name() + " (nusxam)");
+                Files.move(world, saves.resolve(folder));
+                rooms.done(out.code());
+                notice = out.name() + ": " + e.getMessage() + " Siz o'ynagan nusxa Olamlar ro'yxatida qoldi.";
+            }
+        }
+    }
+
+    /** The room whose world the player has just visited, once; or null. */
+    public Rooms.Room takeVisited() {
+        Rooms.Room r = visited;
+        visited = null;
+        return r;
+    }
+
     /** The code of the player's world, once, right after it was opened to friends; or null. */
     public String takeCode() {
         String c = code;
@@ -271,7 +458,7 @@ public final class Launcher {
 
     /** Opens the door to a friend's world, or waits for the player to open their own to LAN. Ends with the game. */
     private void connect(GameSession session, Tunnel.Plan plan) throws IOException {
-        Tunnel tunnel = new Tunnel(plan, c -> code = c);
+        Tunnel tunnel = new Tunnel(plan, c -> code = plan.room() == null ? c : null);
         Thread t = new Thread(() -> {
             try (tunnel) {
                 while (session.running()) {
@@ -354,7 +541,7 @@ public final class Launcher {
         boolean known = versions().compare(instance.game(), EntryMod.SINCE) >= 0;
         try {
             EntryMod.put(instance, known && settings.flight && target != LaunchPlan.Target.MENU, known && target.server() != null,
-                    known && engine != null && settings.resolution == 0);
+                    known && target.world() != null && (settings.lan || friend != null), known && engine != null && settings.resolution == 0);
         } catch (IOException e) {
             notice = "O'yin ichidagi yordamchi qo'yilmadi: " + e.getMessage();
         }
@@ -497,7 +684,7 @@ public final class Launcher {
             throw new LauncherException("Yuborish uchun Modrinth'dan o'rnatilgan mod yoki resurspak kerak.");
         }
         Loader loader = instances.get(version).loader();
-        String page = visudo.setPage();
+        String page = visudo.page("set");
         String text = "Mening Minecraft to'plamim: " + version + (loader == Loader.NONE ? "" : ", " + loader.title()) + ", " + ids.size() + " ta.\n"
                 + (page == null ? "Nusxa oling va Visudo Launcher'da Modlar > Do'stdan olish tugmasini bosing:\n" : "Visudo Launcher'da oching:\n")
                 + new ModSet(version, loader, ids).link(page);
