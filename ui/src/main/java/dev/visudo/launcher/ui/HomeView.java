@@ -1,9 +1,11 @@
 package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.utils.Scaling;
 import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.BuildInfo;
 import dev.visudo.launcher.core.Launcher.Recent;
@@ -27,6 +29,11 @@ final class HomeView extends View {
     }
 
     @Override
+    boolean open() {
+        return true;
+    }
+
+    @Override
     View fresh() {
         return new HomeView(app);
     }
@@ -42,9 +49,10 @@ final class HomeView extends View {
         menu.setBackground(t.panel);
         menu.pad(16, 20, 20, 20);
         Table title = new Table();
-        title.add(app.label("VISUDO", t.logo, Theme.TEXT)).left();
-        title.add(app.label("LAUNCHER", t.small, Theme.ACCENT)).left().bottom().padLeft(8).padBottom(13).expandX();
-        menu.add(title).growX().padTop(-8).padBottom(touch ? 4 : 10).row();
+        title.add(new Image(t.mark, Scaling.fit)).size(66, 41).padRight(12).padLeft(2);
+        title.add(app.label("VISUDO", t.title, Theme.TEXT)).left();
+        title.add(app.label("LAUNCHER", t.small, Theme.ACCENT)).left().bottom().padLeft(9).padBottom(5).expandX();
+        menu.add(title).growX().padTop(2).padBottom(touch ? 12 : 16).row();
         menu.add(main(account)).growX().height(76).padBottom(10).row();
 
         Table big = new Table();
@@ -99,15 +107,17 @@ final class HomeView extends View {
     private TextButton main(Account account) {
         if (recent != null && recent.world() != null) {
             return hero("Davom etish", recent.world().name() + "  ·  " + recent.world().version(),
-                    () -> Dialogs.start(app, p -> app.launcher.openWorld(recent.world(), recent.world().version(), p)));
+                    () -> FlightView.start(app, WorldsView.planet(recent.world()), recent.world().version(),
+                            p -> app.launcher.openWorld(recent.world(), recent.world().version(), p)));
         }
         if (recent != null) {
-            return hero("Davom etish", recent.server().name(), () -> Dialogs.start(app, p -> app.launcher.joinServer(recent.server(), p)));
+            return hero("Davom etish", recent.server().name(), () -> FlightView.start(app, ServersView.planet(recent.server()), recent.server().address(),
+                    p -> app.launcher.joinServer(recent.server(), p)));
         }
         if (account == null && BuildInfo.DEMO) {
             return hero("Demo olamga kirish", "Rasmiy sinov olami" + (version == null ? "" : "  ·  " + version), () -> {
                 if (version != null) {
-                    Dialogs.start(app, p -> app.launcher.play(version, p));
+                    FlightView.start(app, new Space.Planet("Demo World", 7, Space.Kind.EARTH), version, p -> app.launcher.play(version, p));
                 }
             });
         }

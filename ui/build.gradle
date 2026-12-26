@@ -56,3 +56,10 @@ def fetchFonts = tasks.register('fetchFonts') {
 }
 
 sourceSets.main.resources.srcDir(fetchFonts)
+
+processResources {
+    dependsOn ':desktop:icons'
+    from(rootProject.file('desktop/build/icons')) {
+        include 'visudo/logo.png'
+    }
+}

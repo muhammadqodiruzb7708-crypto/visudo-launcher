@@ -3,6 +3,7 @@ package dev.visudo.launcher.desktop;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import dev.visudo.launcher.core.BuildInfo;
 import dev.visudo.launcher.core.Launcher;
@@ -11,6 +12,7 @@ import dev.visudo.launcher.ui.LauncherApp;
 import dev.visudo.launcher.ui.Platform;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.lwjgl.glfw.GLFW;
 
 /** Start on Windows, Linux and macOS. */
 public final class DesktopMain {
@@ -29,6 +31,35 @@ public final class DesktopMain {
             @Override
             public void open(Path path) {
                 DesktopMain.open(path);
+            }
+
+            private boolean covering;
+
+            @Override
+            public void cover(float how) {
+                long window = window();
+                if (how > 0) {
+                    if (!covering) {
+                        covering = true;
+                        GLFW.glfwSetWindowAttrib(window, GLFW.GLFW_FLOATING, GLFW.GLFW_TRUE);
+                    }
+                    GLFW.glfwSetWindowOpacity(window, how);
+                } else if (covering) {
+                    covering = false;
+                    GLFW.glfwSetWindowAttrib(window, GLFW.GLFW_FLOATING, GLFW.GLFW_FALSE);
+                    GLFW.glfwIconifyWindow(window);
+                    GLFW.glfwSetWindowOpacity(window, 1);
+                }
+            }
+
+            @Override
+            public void front() {
+                long window = window();
+                covering = false;
+                GLFW.glfwSetWindowAttrib(window, GLFW.GLFW_FLOATING, GLFW.GLFW_FALSE);
+                GLFW.glfwSetWindowOpacity(window, 1);
+                GLFW.glfwRestoreWindow(window);
+                GLFW.glfwFocusWindow(window);
             }
 
             @Override
@@ -56,6 +87,10 @@ public final class DesktopMain {
             }
         });
         new Lwjgl3Application(app, c);
+    }
+
+    private static long window() {
+        return ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
     }
 
     private static void open(Path path) {

@@ -96,7 +96,8 @@ final class Glass implements Disposable {
 
                 vec3 c = texture2D(u_texture, v_at / u_screen).rgb;
                 float grey = dot(c, vec3(0.299, 0.587, 0.114));
-                c = clamp(mix(vec3(grey), c, 1.15), 0.0, 1.0);
+                // Black glass: what shines through loses most of its color.
+                c = mix(vec3(grey), c, 0.55);
                 vec4 tint = mix(u_bottom, u_top, high);
                 c = mix(c, tint.rgb, tint.a);
                 // Light falls from the upper left: the edge is bright there and fades towards the lower right.
@@ -139,8 +140,13 @@ final class Glass implements Disposable {
         detail = Math.max(0.55f, detail - 0.2f);
     }
 
+    /** Whatever lies behind the glass. */
+    interface Backdrop {
+        void render(int width, int height);
+    }
+
     /** Draws the scene to the screen and keeps its blurred copy for the panes. */
-    void behind(Scene scene, int screenWidth, int screenHeight) {
+    void behind(Backdrop scene, int screenWidth, int screenHeight) {
         int w = Math.round(screenWidth * detail);
         int h = Math.round(screenHeight * detail);
         if (sharp == null || sharp.getWidth() != w || sharp.getHeight() != h) {

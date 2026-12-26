@@ -47,7 +47,8 @@ final class NewWorldView extends View {
             root.add(app.wrapped(version + " eski versiya: u olamga to'g'ridan-to'g'ri kirita olmaydi. O'yin ochiladi, olamni o'sha yerda yaratasiz. "
                     + "Keyin u \"Olamlar\" ro'yxatida ham chiqadi.", app.theme().body, Theme.MUTED)).growX().padTop(6).row();
             root.add().grow().row();
-            root.add(app.iconButton(Icons.PLAY, "O'yinni ochish", t.primary, () -> Dialogs.start(app, p -> app.launcher.play(version, p))))
+            root.add(app.iconButton(Icons.PLAY, "O'yinni ochish", t.primary, () -> FlightView.start(app, new Space.Planet("Minecraft " + version, version.hashCode(), Space.Kind.EARTH), version,
+                            p -> app.launcher.play(version, p))))
                     .growX().height(50).padRight(8);
             return;
         }
@@ -126,6 +127,7 @@ final class NewWorldView extends View {
         }
         NewWorld world = new NewWorld(name.isBlank() ? "Yangi olam" : name, mode, difficulty, kind, seed, cheats, chest);
         String chosen = version;
-        Dialogs.start(app, p -> app.launcher.createWorld(world, chosen, p));
+        FlightView.start(app, new Space.Planet(world.name(), world.name().hashCode(), mode == NewWorld.Mode.HARDCORE ? Space.Kind.HARDCORE : Space.Kind.EARTH),
+                chosen, p -> app.launcher.createWorld(world, chosen, p));
     }
 }

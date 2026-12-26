@@ -17,14 +17,14 @@ import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 
-/** Colors, fonts and the glass every control is made of. Made again whenever the size of the window changes the scale. */
+/** Colors, fonts and the black glass every control is made of. Made again whenever the size of the window changes the scale. */
 final class Theme implements Disposable {
     static final Color TEXT = new Color(0xf4f1e8ff);
-    static final Color MUTED = new Color(0xc3cbdeff);
+    static final Color MUTED = new Color(0xbdb9b4ff);
     /** Text on the bright glass of the main button. */
-    static final Color INK = new Color(0x06222cff);
-    static final Color ACCENT = new Color(0x7df5e6ff);
-    static final Color GOLD = new Color(0xffd27aff);
+    static final Color INK = new Color(0x0d0c0fff);
+    static final Color ACCENT = new Color(0xffd08aff);
+    static final Color GOLD = new Color(0xffc46eff);
     static final Color BAD = new Color(0xff8f83ff);
     static final Color GOOD = new Color(0x8fe08aff);
 
@@ -41,6 +41,10 @@ final class Theme implements Disposable {
     final Drawable panel;
     final Drawable card;
     final Drawable veil;
+    /** Plain white, to be colored. */
+    final Drawable white;
+    /** The owner's logo without its word. */
+    final Drawable mark;
     final Drawable chip;
     final Drawable tag;
     final TextButton.TextButtonStyle normal;
@@ -68,47 +72,51 @@ final class Theme implements Disposable {
         icon = font(signs, 20, scale, Icons.ALL, false);
         iconBig = font(signs, 30, scale, Icons.ALL, false);
 
-        panel = glass.new Pane(0x16213fa8, 0x0a1026c8, 0xffffff90, 26, 16, 14).glow(0x00000070, 30);
-        card = glass.new Pane(0x1e2c4e90, 0x121b34a8, 0xffffff50, 18, 14, 8);
-        veil = solid(0x05081580);
-        tag = glass.new Pane(0x0a0f2090, 0x0a0f20a0, 0xffffff30, 9, 8, 2);
-        chip = glass.new Pane(0x0e1730b0, 0x0a1126c0, 0xffffff60, 19, 14, 5);
+        panel = glass.new Pane(0x0b0a0eb0, 0x050407c8, 0xffffff70, 26, 16, 14).glow(0x00000080, 30);
+        card = glass.new Pane(0x17151ab8, 0x0c0b0fc4, 0xffffff38, 18, 14, 8);
+        veil = solid(0x030204a0);
+        white = solid(0xffffffff);
+        tag = glass.new Pane(0x08070a90, 0x08070aa0, 0xffffff30, 9, 8, 2);
+        chip = glass.new Pane(0x100e13b0, 0x08070ac0, 0xffffff50, 19, 14, 5);
 
-        normal = button(glass.new Pane(0x4a5d9280, 0x222f5598, 0xffffff70, 16, 14, 6),
-                glass.new Pane(0x6d84c090, 0x33457aa8, 0xffffffc0, 16, 14, 6),
-                glass.new Pane(0x151f3ec0, 0x1b2850c0, 0xffffffa0, 16, 14, 6), TEXT);
-        primary = button(glass.new Pane(0x7df5e6d8, 0x27bccad8, 0xffffffd0, 18, 14, 6).glow(0x2fe0d060, 16),
-                glass.new Pane(0xa8fff4e0, 0x45d6e2e0, 0xffffffff, 18, 14, 6).glow(0x2fe0d090, 20),
-                glass.new Pane(0x27bccae0, 0x1b93a8e0, 0xffffffb0, 18, 14, 6).glow(0x2fe0d040, 10), INK);
-        quiet = button(null, glass.new Pane(0x4a5d9270, 0x2a386270, 0xffffff50, 14, 12, 6),
-                glass.new Pane(0x1a254590, 0x1a254590, 0xffffff50, 14, 12, 6), MUTED);
+        normal = button(glass.new Pane(0x2c292fa8, 0x141217bc, 0xffffff58, 16, 14, 6),
+                glass.new Pane(0x4b464e94, 0x262229ac, 0xffd9a0c0, 16, 14, 6),
+                glass.new Pane(0x0a090cc8, 0x141217c8, 0xffd9a090, 16, 14, 6), TEXT);
+        primary = button(glass.new Pane(0xfffaf0e6, 0xd6cfc6e0, 0xffffffff, 18, 14, 6).glow(0xffd9a048, 18),
+                glass.new Pane(0xffffffee, 0xf2e6d4ea, 0xffffffff, 18, 14, 6).glow(0xffd9a080, 22),
+                glass.new Pane(0xc9c2bae6, 0xaaa39ce6, 0xffffffb0, 18, 14, 6).glow(0xffd9a030, 10), INK);
+        quiet = button(null, glass.new Pane(0x3a363e70, 0x221f2670, 0xffffff40, 14, 12, 6),
+                glass.new Pane(0x18161b90, 0x18161b90, 0xffffff40, 14, 12, 6), MUTED);
         quiet.overFontColor = TEXT;
-        tab = button(glass.new Pane(0x33426d78, 0x18224090, 0xffffff40, 17, 14, 5), glass.new Pane(0x566ba288, 0x2a386298, 0xffffff90, 17, 14, 5),
-                glass.new Pane(0x1a2545b0, 0x1a2545b0, 0xffffff90, 17, 14, 5), MUTED);
-        tab.checked = glass.new Pane(0xeaf4ffd8, 0xc4d6f0d8, 0xffffffff, 17, 14, 5);
+        tab = button(glass.new Pane(0x252229a4, 0x100e13b4, 0xffffff30, 17, 14, 5), glass.new Pane(0x46414a88, 0x26222998, 0xffffff80, 17, 14, 5),
+                glass.new Pane(0x18161bb0, 0x18161bb0, 0xffffff80, 17, 14, 5), MUTED);
+        tab.checked = glass.new Pane(0xfaf4ead8, 0xd6cfc6d8, 0xffffffff, 17, 14, 5);
         tab.checkedFontColor = INK;
         // Lines of the version list.
         line = new TextButton.TextButtonStyle(tab);
         line.fontColor = TEXT;
-        chipButton = button(glass.new Pane(0x2c3b66a0, 0x141d38b0, 0xffffff70, 18, 14, 5), glass.new Pane(0x4a5d92a8, 0x222f55b0, 0xffd27ad0, 18, 14, 5),
-                glass.new Pane(0x0e1730d0, 0x0e1730d0, 0xffd27ad0, 18, 14, 5), GOLD);
+        chipButton = button(glass.new Pane(0x1f1c22a0, 0x0c0b0fb4, 0xffffff58, 18, 14, 5), glass.new Pane(0x3c373fa8, 0x1e1b21b4, 0xffd27ad0, 18, 14, 5),
+                glass.new Pane(0x08070ad0, 0x08070ad0, 0xffd27ad0, 18, 14, 5), GOLD);
         chipButton.disabledFontColor = MUTED;
 
-        field = new TextField.TextFieldStyle(body, TEXT, solid(0xffffffff), solid(0x3fb8c8a0), glass.new Pane(0x070c1cb8, 0x0c1329b0, 0xffffff40, 15, 14, 8));
-        field.focusedBackground = glass.new Pane(0x070c1cd0, 0x0c1329c8, 0x7df5e6d0, 15, 14, 8);
+        field = new TextField.TextFieldStyle(body, TEXT, solid(0xffffffff), solid(0xc98f3ca0), glass.new Pane(0x050406b8, 0x0c0b0eb0, 0xffffff38, 15, 14, 8));
+        field.focusedBackground = glass.new Pane(0x050406d0, 0x0c0b0ec8, 0xffd08ad0, 15, 14, 8);
         field.messageFont = body;
-        field.messageFontColor = new Color(0xa9b4cdff);
+        field.messageFontColor = new Color(0xa39e99ff);
         field.cursor.setMinWidth(2);
 
         scroll = new ScrollPane.ScrollPaneStyle();
         scroll.vScrollKnob = glass.new Pane(0xffffff90, 0xffffff90, 0xffffff40, 3, 0, 0).size(6, 30);
 
-        slider = new Slider.SliderStyle(glass.new Pane(0x070c1cc0, 0x0c1329c0, 0xffffff40, 5, 0, 0).size(0, 10),
-                glass.new Pane(0xffffffff, 0xdce9f5ff, 0xffffffff, 13, 0, 0).glow(0x00000060, 6).size(26, 26));
-        slider.knobBefore = glass.new Pane(0x7df5e6e8, 0x27bccae8, 0xffffff80, 5, 0, 0).size(0, 10);
+        slider = new Slider.SliderStyle(glass.new Pane(0x050406c0, 0x0c0b0ec0, 0xffffff38, 5, 0, 0).size(0, 10),
+                glass.new Pane(0xffffffff, 0xe8e0d6ff, 0xffffffff, 13, 0, 0).glow(0x00000060, 6).size(26, 26));
+        slider.knobBefore = glass.new Pane(0xffd99ae8, 0xe0954ae8, 0xffffff80, 5, 0, 0).size(0, 10);
 
-        progress = new ProgressBar.ProgressBarStyle(glass.new Pane(0x070c1cc0, 0x0c1329c0, 0xffffff40, 7, 0, 0).size(0, 14), null);
-        progress.knobBefore = glass.new Pane(0x7df5e6e8, 0x27bccae8, 0xffffffa0, 7, 0, 0).glow(0x2fe0d050, 8).size(14, 14);
+        progress = new ProgressBar.ProgressBarStyle(glass.new Pane(0x050406a0, 0x0c0b0ea0, 0xffffff38, 4, 0, 0).size(0, 8), null);
+        progress.knobBefore = glass.new Pane(0xfff0d0f0, 0xffc46ef0, 0xffffffa0, 4, 0, 0).glow(0xffc46e60, 10).size(8, 8);
+        Texture sign = own(new Texture(Gdx.files.classpath("visudo/logo.png"), true));
+        sign.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        mark = new TextureRegionDrawable(sign);
     }
 
     Label.LabelStyle label(BitmapFont font, Color color) {
@@ -121,7 +129,7 @@ final class Theme implements Disposable {
         s.focused = over;
         s.disabled = up;
         s.fontColor = text;
-        s.disabledFontColor = new Color(0x8f99b2ff);
+        s.disabledFontColor = new Color(0x8f8a86ff);
         return s;
     }
 
