@@ -266,6 +266,8 @@ final class Scene implements Glass.Backdrop, Disposable {
     private float strangerStays = -9;
     private float strangerSeen;
     private final Random chance = new Random();
+    /** The sword was touched and still glows: 1 fading to 0. */
+    private float struck;
 
     /** @param fixedHour an hour to stay at (for pictures), or a negative number to follow the clock */
     Scene(float fixedHour) {
@@ -302,6 +304,7 @@ final class Scene implements Glass.Backdrop, Disposable {
     /** Glides the camera and moves the figures. Pointer coordinates run from -1 to 1. */
     void update(float dt, float x, float y) {
         time += dt;
+        struck = Math.max(0, struck - dt * 0.7f);
         quiet = Math.abs(x - pointerX) + Math.abs(y - pointerY) > 0.004f ? 0 : quiet + dt;
         pointerX = x;
         pointerY = y;
@@ -356,12 +359,14 @@ final class Scene implements Glass.Backdrop, Disposable {
         }
     }
 
-    /** Somebody tapped the picture at this point (-1..1). True when it was Patrick. */
-    boolean tap(float x, float y) {
-        if (!shot.figure()) {
-            return false;
-        }
-        if (hit(x, y, RABBIT_X, Avatar.SEAT, Avatar.SEAT + patrick.top(), 0.42f)) {
+    /** What can be touched in the picture. */
+    enum Touched {
+        NOTHING, PATRICK, SWORD, HOLE
+    }
+
+    /** Somebody tapped the picture at this point (-1..1). */
+    Touched tap(float x, float y) {
+        if (shot.figure() && hit(x, y, RABBIT_X, Avatar.SEAT, Avatar.SEAT + patrick.top(), 0.42f)) {
             patrick.hop();
             avatar.stroke();
             for (int i = 0; i < 4; i++) {
@@ -369,11 +374,31 @@ final class Scene implements Glass.Backdrop, Disposable {
                     heartAge[i] = -0.12f * i;
                 }
             }
-            return true;
-        } else if (hit(x, y, PLAYER_X, 0, avatar.top(), 0.27f)) {
-            avatar.wave();
+            return Touched.PATRICK;
         }
-        return false;
+        if (shot.figure() && hit(x, y, PLAYER_X, 0, avatar.top(), 0.27f)) {
+            avatar.wave();
+        } else if (onSword(x, y)) {
+            struck = 1;
+            return Touched.SWORD;
+        } else if (Sky.hit(camera, x, y, 1)) {
+            sky.ripple();
+            return Touched.HOLE;
+        }
+        return Touched.NOTHING;
+    }
+
+    private boolean onSword(float x, float y) {
+        camera.project(tmp.set(Landscape.SWORD_X, 1, Landscape.SWORD_Z), 0, 0, 2, 2);
+        float bottom = tmp.y - 1;
+        camera.project(tmp.set(Landscape.SWORD_X, Landscape.SWORD_TOP, Landscape.SWORD_Z), 0, 0, 2, 2);
+        float half = (tmp.y - 1 - bottom) * 0.11f * camera.viewportHeight / camera.viewportWidth;
+        return y > bottom && y < tmp.y - 1 && Math.abs(x - (tmp.x - 1)) < half;
+    }
+
+    /** 0 by day, 1 when the lanterns are lit. */
+    float night() {
+        return MathUtils.clamp((now[10] - 0.5f) * 2, 0, 1);
     }
 
     private boolean hit(float x, float y, float at, float low, float high, float wide) {
@@ -446,7 +471,7 @@ final class Scene implements Glass.Backdrop, Disposable {
             m.render(block, GL20.GL_TRIANGLES);
         }
         // The blade's middle glows like something that is still warm.
-        float pulse = 0.55f + 0.25f * MathUtils.sin(time * 0.8f);
+        float pulse = 0.55f + 0.25f * MathUtils.sin(time * 0.8f) + 2.6f * struck * struck;
         block.setUniformf("u_lamp", 0.62f * pulse, 0.50f * pulse, 0.36f * pulse);
         block.setUniformf("u_haze", 18, 95, 0.34f);
         for (Mesh m : sword) {
@@ -507,7 +532,12 @@ final class Scene implements Glass.Backdrop, Disposable {
     }
 
     private void drawSky() {
-        sky.draw(camera.invProjectionView, now, time, 0.92f + 0.05f * MathUtils.sin(time * 0.7f), 1 + 13 * dive * dive * dive);
+        sky.draw(camera.invProjectionView, now, time, 0.92f + 0.05f * MathUtils.sin(time * 0.7f), grown());
+    }
+
+    /** How many times larger than usual the hole is. */
+    private float grown() {
+        return 1 + 13 * dive * dive * dive;
     }
 
     private void drawShadows() {
@@ -581,7 +611,7 @@ final class Scene implements Glass.Backdrop, Disposable {
                 billboard(stranger.x + side * 0.2f, stranger.y + 2.0f, stranger.z + 0.1f, 0.13f, 0.55f, 0, 3, 1, 0.97f, 0.92f, open);
             }
         }
-        float strength = MathUtils.clamp((now[10] - 0.5f) * 2, 0, 1);
+        float strength = night();
         for (int i = 0; i < SPARKS && strength > 0; i++) {
             float a = i * 2.399f;
             float x = MathUtils.sin(a) * (2 + i % 9) + MathUtils.sin(time * 0.31f + a) * 0.8f;
@@ -594,6 +624,9 @@ final class Scene implements Glass.Backdrop, Disposable {
 
     /** @param sprite 0 seed, 1 crow, 2 heart, 3 plain */
     private void billboard(float x, float y, float z, float size, float flat, float turn, int sprite, float r, float g, float b, float alpha) {
+        if (sprite != 2) {
+            alpha *= Sky.beside(tmp.set(x, y, z).sub(camera.position).nor(), grown());
+        }
         if (alpha <= 0) {
             return;
         }

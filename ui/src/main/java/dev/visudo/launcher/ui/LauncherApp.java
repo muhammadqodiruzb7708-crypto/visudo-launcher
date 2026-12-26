@@ -107,9 +107,7 @@ public final class LauncherApp extends ApplicationAdapter {
                 if (overlay == null && event.getTarget() == stage.getRoot()) {
                     float px = x / stage.getWidth() * 2 - 1;
                     float py = y / stage.getHeight() * 2 - 1;
-                    if (!through && scene.tap(px, py)) {
-                        sound.squeak(launcher.settings().sound / 100f);
-                    }
+                    touched(through ? space.tap(px, py) : scene.tap(px, py));
                     view.tapped(px, py);
                 }
                 if (!(event.getTarget() instanceof TextField)) {
@@ -120,9 +118,22 @@ public final class LauncherApp extends ApplicationAdapter {
         });
         Gdx.input.setInputProcessor(stage);
         Gdx.input.setCatchKey(Input.Keys.BACK, true);
-        sound = new Sound(platform, launcher.root());
+        sound = new Sound(platform);
         view = new HomeView(this);
         wearSkin();
+    }
+
+    private void touched(Scene.Touched what) {
+        switch (what) {
+            case PATRICK -> sound().squeak();
+            case SWORD -> sound().sword();
+            case HOLE -> sound().hole();
+            default -> { }
+        }
+    }
+
+    Ambience sound() {
+        return sound.ambience;
     }
 
     // --- moving between screens ---
@@ -379,6 +390,7 @@ public final class LauncherApp extends ApplicationAdapter {
         b.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
+                sound().tap();
                 action.run();
             }
         });
@@ -554,9 +566,17 @@ public final class LauncherApp extends ApplicationAdapter {
 
     /** Music as long as the menu is what the player sees; the game has its own. */
     private void sing() {
-        boolean playing = view instanceof FlightView flight ? flight.landing() : !games.isEmpty();
+        FlightView flight = view instanceof FlightView f ? f : null;
+        // On the way down the last chord is still heard while the clouds close.
+        boolean playing = flight != null ? flight.landing() && space.fallen() >= 1 : !games.isEmpty();
         sound.loud(awake && !playing ? launcher.settings().sound / 100f : 0);
-        sound.mood(through, scene.dive());
+        // The other side has a sound of its own only once we are there.
+        Ambience now = sound();
+        now.place(view.space() && !through ? Ambience.Place.HOME : view.place());
+        now.motion(through ? 0 : scene.dive(), flight == null ? 0 : flight.way());
+        now.night(scene.night());
+        Space.Planet planet = through && flight == null ? space.near() : null;
+        now.planet(planet == null ? null : planet.kind(), planet == null ? 0 : planet.seed());
     }
 
     /** Dresses the figure in the player's skin: the one from Visudo, else the one of the Minecraft account. */
