@@ -1,220 +1,203 @@
 package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.graphics.Mesh;
+import com.badlogic.gdx.graphics.VertexAttribute;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Where the player rests: a hill with cherry trees above a lake, and a snow-capped mountain on the far side. */
+/** An endless golden field with old stones, bare trees, and a great sword that somebody left in a rock. */
 final class Landscape {
-    /** Height of the lake; the hill the player sits on is at 0. */
-    static final float WATER = -4.2f;
-    private static final int LOW = -4;
-    /** Middle of the mountain. */
-    private static final float PEAK_X = -4;
-    private static final float PEAK_Z = -186;
-    private static final float MOUNTAIN_BLOCK = 1.95f;
+    /** Where the sword stands. */
+    static final float SWORD_X = 24;
+    static final float SWORD_Z = -44;
+    private static final float SWORD_BLOCK = 0.42f;
+    static final int NEAR_TUFTS = 1500;
+    private static final int FAR_TUFTS = 1900;
 
-    private final Voxels land = new Voxels(124, 36, 102, 62, 9, 90);
-    private final Random random = new Random(7);
+    private final Voxels land = new Voxels(150, 24, 126, 75, 4, 112);
+    private final Random random = new Random(12);
 
     private Landscape() {
     }
 
     static List<Mesh> land() {
         Landscape l = new Landscape();
-        l.ground();
-        l.gate(-1, -37);
-        l.pier();
-        l.lantern(-7, -8);
-        l.lantern(5, -9);
-        l.lantern(-13, -11);
-        l.lantern(13, -10);
-        l.post(4, -7);
-        l.post(-6, -5);
-        l.cherry(7, -7, 7, 1.15);
-        l.cherry(-11, -6, 6, 1.0);
-        l.cherry(17, -13, 7, 1.1);
-        l.cherry(-20, -14, 7, 1.15);
-        l.cherry(25, -24, 6, 1.0);
-        l.cherry(-29, -26, 7, 1.1);
-        l.cherry(33, -38, 7, 1.1);
-        l.cherry(-37, -40, 6, 1.0);
-        l.cherry(12, 4, 7, 1.0);
-        l.cherry(-14, 5, 7, 1.0);
-        for (int i = 0; i < 46; i++) {
-            int x = l.random.nextInt(116) - 58;
-            int z = -76 - l.random.nextInt(11);
-            l.bush(x, z, l.random.nextInt(3) == 0 ? Blocks.FLOWER : Blocks.PINE);
+        for (int x = -75; x < 75; x++) {
+            for (int z = -112; z < 14; z++) {
+                int top = height(x, z);
+                l.land.box(x, -4, z, x, top - 2, z, Blocks.EARTH);
+                l.land.set(x, top - 1, z, l.random.nextInt(9) == 0 ? Blocks.DRY : Blocks.GOLD);
+            }
         }
+        l.rock();
+        l.bareTree(-16, -19, 9);
+        l.bareTree(-1, -33, 8);
+        l.bareTree(-31, -38, 10);
+        l.bareTree(38, -50, 9);
+        l.bareTree(-13, -58, 8);
+        l.bareTree(24, -70, 9);
+        l.stones(-8, -9);
+        l.stones(13, -17);
+        l.stones(-22, -29);
+        l.stones(15, -40);
+        l.lantern(-7, -8);
+        l.lantern(9, -11);
         l.land.light();
         return l.land.mesh(1, 0, 0, 0);
     }
 
-    /** Height of the ground, or {@link #LOW} - 1 where the lake is. */
+    /** The field rolls gently; around the bench it is flat. */
     static int height(int x, int z) {
-        double side = Math.max(0, Math.abs(x + 1) - 15);
-        double shore = -12.5 - side * 1.15 + 1.6 * Math.sin(x * 0.31) + 1.1 * Math.sin(x * 0.13 + 2);
-        if (z < -70 - 3 * Math.sin(x * 0.11)) {
-            double in = -70 - 3 * Math.sin(x * 0.11) - z;
-            return LOW + (int) Math.min(5, in * 0.45 + 1.2 + Math.sin(x * 0.2) + Math.sin(x * 0.07 + 1) * 1.4);
-        }
-        double in = z - shore;
-        if (in < 0) {
-            return LOW - 1;
-        }
-        double top = Math.max(0, (Math.abs(x) - 14) * 0.10) + 0.7 * Math.sin(x * 0.27 + z * 0.12) * Math.min(1, Math.max(0, Math.abs(x) - 8) / 8.0);
-        return (int) Math.round(Math.min(top, LOW + 0.4 + in * 0.56));
+        double away = MathUtils.clamp((Math.hypot(x, z + 1) - 9) / 14, 0, 1);
+        return (int) Math.round(away * (0.9 * Math.sin(x * 0.085 + 1) + 0.6 * Math.sin(z * 0.10 + x * 0.045)));
     }
 
-    private void ground() {
-        for (int x = -62; x < 62; x++) {
-            for (int z = -90; z < 12; z++) {
-                int top = height(x, z);
-                if (top < LOW) {
-                    continue;
+    /** The rock that holds the sword. */
+    private void rock() {
+        int cx = Math.round(SWORD_X);
+        int cz = Math.round(SWORD_Z);
+        int base = height(cx, cz);
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                double d = Math.hypot(dx * 0.8, dz) + random.nextDouble() * 0.7;
+                int top = (int) Math.round(3.2 - d * 0.85);
+                for (int y = 0; y < top; y++) {
+                    land.set(cx + dx, base + y, cz + dz, random.nextInt(5) == 0 ? Blocks.MOSS : Blocks.ROCK);
                 }
-                land.box(x, -9, z, x, top - 2, z, Blocks.EARTH);
-                boolean beach = top == LOW && z > -70;
-                land.set(x, top - 1, z, beach ? Blocks.SAND : z < -70 ? Blocks.FAR_GRASS : Blocks.GRASS);
-            }
-        }
-        // Stepping stones from the bench down to the pier.
-        for (int z = -2; z > -14; z--) {
-            int x = -2 + (int) Math.round(Math.sin(z * 0.6) * 0.8);
-            int top = height(x, z);
-            if (top >= LOW && z % 2 == 0) {
-                land.set(x, top - 1, z, Blocks.ROCK);
-                land.set(x + 1, top - 1, z, Blocks.ROCK);
             }
         }
     }
 
-    /** A red gate standing in the lake. */
-    private void gate(int x, int z) {
-        for (int side : new int[] {x - 4, x + 4}) {
-            land.box(side, LOW - 1, z, side, LOW + 8, z, Blocks.RED);
-            land.box(side, LOW - 1, z, side, LOW - 1, z, Blocks.ROCK);
-        }
-        land.box(x - 5, LOW + 6, z, x + 5, LOW + 6, z, Blocks.RED);
-        land.set(x, LOW + 7, z, Blocks.RED);
-        // Two lanterns hang from the lower beam.
-        land.set(x - 2, LOW + 5, z, Blocks.LAMP);
-        land.set(x + 2, LOW + 5, z, Blocks.LAMP);
-        land.box(x - 5, LOW + 8, z, x + 5, LOW + 8, z, Blocks.RED);
-        land.box(x - 6, LOW + 9, z, x + 6, LOW + 9, z, Blocks.DARK_WOOD);
-        land.set(x - 7, LOW + 10, z, Blocks.DARK_WOOD);
-        land.set(x + 7, LOW + 10, z, Blocks.DARK_WOOD);
-        land.set(x - 6, LOW + 10, z, Blocks.DARK_WOOD);
-        land.set(x + 6, LOW + 10, z, Blocks.DARK_WOOD);
-    }
-
-    private void pier() {
-        land.box(-2, LOW, -22, 0, LOW, -12, Blocks.WOOD);
-        for (int z : new int[] {-22, -17}) {
-            for (int x : new int[] {-3, 1}) {
-                land.set(x, LOW, z, Blocks.LOG);
-                land.set(x, LOW + 1, z, Blocks.LAMP);
-            }
+    private void stones(int x, int z) {
+        int base = height(x, z);
+        for (int i = 0; i < 5; i++) {
+            int px = x + random.nextInt(4) - 2;
+            int pz = z + random.nextInt(3) - 1;
+            land.box(px, base, pz, px, base + (i == 0 ? 2 : random.nextInt(2)), pz, random.nextInt(3) == 0 ? Blocks.MOSS : Blocks.ROCK);
         }
     }
 
     private void lantern(int x, int z) {
         int y = height(x, z);
-        land.set(x, y, z, Blocks.ROCK);
-        land.set(x, y + 1, z, Blocks.LAMP);
-        land.set(x, y + 2, z, Blocks.ROCK);
-    }
-
-    private void post(int x, int z) {
-        int y = height(x, z);
         land.box(x, y, z, x, y + 1, z, Blocks.DARK_WOOD);
         land.set(x, y + 2, z, Blocks.LAMP);
     }
 
-    /** A cherry tree: a leaning dark trunk and several round clouds of blossom. */
-    private void cherry(int x, int z, int height, double size) {
-        int base = height(x, z);
-        if (base < LOW) {
-            return;
-        }
-        int lean = random.nextBoolean() ? 1 : -1;
-        for (int y = 0; y <= height; y++) {
-            int at = x + (y > height * 0.55 ? lean : 0);
-            land.set(at, base + y, z, Blocks.DARK_WOOD);
-        }
-        blossom(x + lean, base + height, z, 3.5 * size);
-        blossom(x + lean * 4, base + height - 1, z + 1, 2.7 * size);
-        blossom(x - lean * 3, base + height - 1, z - 1, 2.8 * size);
-        blossom(x, base + height - 1, z + 3, 2.4 * size);
-        blossom(x + lean, base + height + 2, z - 1, 2.6 * size);
-        // Fallen petals under the tree.
-        for (int i = 0; i < 44; i++) {
-            int px = x + (int) Math.round(random.nextGaussian() * 3.2);
-            int pz = z + (int) Math.round(random.nextGaussian() * 3.2);
-            int top = height(px, pz);
-            if (top > LOW && land.get(px, top - 1, pz) == Blocks.GRASS) {
-                land.set(px, top - 1, pz, Blocks.PETALS);
+    /** A dead tree: a crooked trunk that splits into thin arms. */
+    private void bareTree(int x, int z, int tall) {
+        int y = height(x, z);
+        int at = x;
+        for (int i = 0; i < tall; i++) {
+            land.set(at, y + i, z, Blocks.DARK_WOOD);
+            if (i > 2 && random.nextInt(4) == 0) {
+                at += random.nextBoolean() ? 1 : -1;
+                land.set(at, y + i, z, Blocks.DARK_WOOD);
             }
-        }
-    }
-
-    private void blossom(int x, int y, int z, double r) {
-        int n = (int) Math.ceil(r);
-        for (int dy = -n; dy <= n; dy++) {
-            for (int dx = -n; dx <= n; dx++) {
-                for (int dz = -n; dz <= n; dz++) {
-                    double d = Math.sqrt(dx * dx + dz * dz + dy * dy * 2.1);
-                    if (d < r - random.nextDouble() * 0.8 && land.get(x + dx, y + dy, z + dz) == Blocks.AIR) {
-                        land.set(x + dx, y + dy, z + dz, dy > 0 || random.nextInt(4) > 0 ? Blocks.FLOWER : Blocks.PINK);
-                    }
+            if (i > tall / 2 - 1 && random.nextInt(3) > 0) {
+                int side = random.nextBoolean() ? 1 : -1;
+                int long_ = 2 + random.nextInt(3);
+                for (int k = 1; k <= long_; k++) {
+                    land.set(at + side * k, y + i + k / 2, z + (k == long_ ? side : 0), Blocks.DARK_WOOD);
                 }
             }
         }
     }
 
-    private void bush(int x, int z, byte leaves) {
-        int base = height(x, z);
-        if (base < LOW) {
-            return;
-        }
-        int tall = leaves == Blocks.PINE ? 4 + random.nextInt(3) : 3;
-        for (int y = 0; y < tall; y++) {
-            double r = leaves == Blocks.PINE ? (tall - y) * 0.42 : 1.9 - Math.abs(y - 1) * 0.6;
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dz = -2; dz <= 2; dz++) {
-                    if (dx * dx + dz * dz <= r * r) {
-                        land.set(x + dx, base + y, z + dz, leaves);
-                    }
-                }
-            }
-        }
-    }
-
-    // --- the mountain ---
-
-    /** The half of the mountain that faces the lake, from smaller steps than the land would allow at that size. */
-    static List<Mesh> mountain() {
-        int w = 172;
-        int d = 82;
-        Voxels v = new Voxels(w, 42, d, w / 2, 1, 6);
-        for (int x = -w / 2; x < w / 2; x++) {
-            for (int z = -6; z < d - 6; z++) {
-                double angle = Math.atan2(x, z + 0.01);
-                double r = Math.hypot(x, z);
-                // Slopes that get gentler towards the foot, with ribs running down, and a worn-off top.
-                double rib = 1 + 0.045 * Math.sin(angle * 11 + 1) + 0.03 * Math.sin(angle * 23 + r * 0.05);
-                double top = 40 * Math.exp(-r * rib / 25.5) - 1.4;
-                double rim = 31 + Math.sin(angle * 5) * 0.8 - Math.max(0, 4 - r) * 0.5;
-                int y = (int) Math.round(Math.min(top, rim));
-                if (y < 0) {
+    /** The sword, out of smaller blocks: a worn pale blade with a shining middle, a dark guard with a golden stone. */
+    static List<Mesh> sword() {
+        Voxels v = new Voxels(17, 50, 5, 8, 0, 2);
+        Random r = new Random(5);
+        for (int y = 0; y < 31; y++) {
+            for (int x = -2; x <= 2; x++) {
+                boolean edge = Math.abs(x) == 2;
+                if (edge && (y < 2 || r.nextInt(17) == 0)) {
                     continue;
                 }
-                double snow = 17.5 + 3.4 * Math.sin(angle * 9 + 0.6) + 2.1 * Math.sin(angle * 19 + 2) + 1.2 * Math.sin(angle * 41);
-                for (int k = Math.max(0, y - 6); k <= y; k++) {
-                    v.set(x, k, z, k > snow ? Blocks.SNOW : k > 6 + 1.5 * Math.sin(angle * 13) ? Blocks.ASH : Blocks.FAR_WOOD);
+                byte b = x == 1 ? Blocks.SHINE : edge ? Blocks.STEEL_DARK : Blocks.STEEL;
+                v.set(x, y, 0, b);
+                if (!edge) {
+                    v.set(x, y, 1, b);
+                    v.set(x, y, -1, Blocks.STEEL_DARK);
                 }
             }
         }
-        return v.mesh(MOUNTAIN_BLOCK, PEAK_X, WATER, PEAK_Z);
+        v.box(-7, 31, -1, 7, 33, 1, Blocks.IRON);
+        v.box(-7, 34, 0, -6, 34, 0, Blocks.IRON);
+        v.box(6, 34, 0, 7, 34, 0, Blocks.IRON);
+        v.box(-1, 31, 2, 1, 33, 2, Blocks.GEM);
+        v.box(-1, 34, -1, 1, 44, 1, Blocks.DARK_WOOD);
+        for (int y = 35; y < 44; y += 3) {
+            v.box(-1, y, 1, 1, y, 1, Blocks.IRON);
+        }
+        v.box(-2, 45, -1, 2, 47, 1, Blocks.IRON);
+        v.set(0, 46, 2, Blocks.GEM);
+        int base = height(Math.round(SWORD_X), Math.round(SWORD_Z));
+        return v.mesh(SWORD_BLOCK, SWORD_X, base + 1.6f, SWORD_Z);
+    }
+
+    /**
+     * The tall grass: crossed pictures, thick near the camera and in larger clumps far away.
+     * Per corner: place, picture, and how far the wind can move it.
+     */
+    static List<Mesh> grass() {
+        Random r = new Random(11);
+        List<float[]> tufts = new ArrayList<>();
+        while (tufts.size() < NEAR_TUFTS) {
+            float x = -15 + r.nextFloat() * 30;
+            float z = -15 + r.nextFloat() * 19;
+            boolean bench = Math.abs(x) < 2.1f && z > -1.1f && z < 5;
+            // In front of the camera only low blades, so that nothing hides the two on the bench.
+            boolean front = z > -1 && Math.abs(x - 0.2f) < 3.4f;
+            if (!bench) {
+                tufts.add(new float[] {x, z, (front ? 0.22f : 0.42f) + r.nextFloat() * (front ? 0.14f : 0.42f)});
+            }
+        }
+        while (tufts.size() < NEAR_TUFTS + FAR_TUFTS) {
+            float z = -15 - (float) Math.pow(r.nextFloat(), 1.4) * 62;
+            float x = (r.nextFloat() - 0.5f) * (34 - z * 1.25f);
+            tufts.add(new float[] {x, z, 0.8f + r.nextFloat() * 0.6f - z * 0.006f});
+        }
+        List<Mesh> out = new ArrayList<>();
+        int stride = 6;
+        int per = 2 * 4;
+        int most = 60000 / per;
+        for (int from = 0; from < tufts.size(); from += most) {
+            List<float[]> part = tufts.subList(from, Math.min(tufts.size(), from + most));
+            float[] v = new float[part.size() * per * stride];
+            short[] indices = new short[part.size() * 2 * 6];
+            int n = 0;
+            int k = 0;
+            for (float[] t : part) {
+                float y = height(Math.round(t[0]), Math.round(t[1])) - 0.04f;
+                int picture = r.nextInt(4);
+                float turn = r.nextFloat() * MathUtils.PI;
+                for (int cross = 0; cross < 2; cross++) {
+                    float dx = MathUtils.cos(turn + cross * MathUtils.HALF_PI) * t[2];
+                    float dz = MathUtils.sin(turn + cross * MathUtils.HALF_PI) * t[2];
+                    int first = n / stride;
+                    for (int c = 0; c < 4; c++) {
+                        float u = c == 1 || c == 2 ? 1 : 0;
+                        float up = c >= 2 ? 1 : 0;
+                        v[n++] = t[0] + dx * (u * 2 - 1);
+                        v[n++] = y + up * t[2] * 2;
+                        v[n++] = t[1] + dz * (u * 2 - 1);
+                        v[n++] = (picture + (u > 0 ? 0.998f : 0.002f)) / 4f;
+                        v[n++] = 1 - up;
+                        v[n++] = up * t[2];
+                    }
+                    for (int i : new int[] {0, 1, 2, 2, 3, 0}) {
+                        indices[k++] = (short) (first + i);
+                    }
+                }
+            }
+            Mesh m = new Mesh(true, n / stride, k, VertexAttribute.Position(), VertexAttribute.TexCoords(0),
+                    new VertexAttribute(com.badlogic.gdx.graphics.VertexAttributes.Usage.Generic, 1, "a_bend"));
+            m.setVertices(v);
+            m.setIndices(indices);
+            out.add(m);
+        }
+        return out;
     }
 }

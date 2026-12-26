@@ -22,6 +22,18 @@ public interface Platform {
     default void lan(boolean listening) {
     }
 
+    /**
+     * On a computer the game opens in a window of its own. While it loads we lie over it, then we fade away.
+     *
+     * @param how 1 = cover it, down to 0 = gone
+     */
+    default void cover(float how) {
+    }
+
+    /** The game is over: back in front of the player. */
+    default void front() {
+    }
+
     /** Physical memory in MB. */
     default int memoryMb() {
         return Os.memoryMb();
