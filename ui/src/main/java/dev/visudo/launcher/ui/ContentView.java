@@ -1,5 +1,6 @@
 package dev.visudo.launcher.ui;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
@@ -8,6 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import dev.visudo.launcher.core.Launcher;
 import dev.visudo.launcher.core.Loader;
+import dev.visudo.launcher.core.ModSet;
 import dev.visudo.launcher.core.Modrinth;
 import dev.visudo.launcher.core.Pack;
 import java.nio.file.Path;
@@ -173,6 +175,15 @@ final class ContentView extends View {
     private void packRows(Table list) {
         Theme t = app.theme();
         boolean phone = app.launcher.onPhone();
+        Table friend = new Table();
+        friend.setBackground(t.card);
+        friend.add(app.sign(Icons.GIFT, t.iconBig, Theme.ACCENT)).width(44).padLeft(4).padRight(12);
+        Table words = new Table();
+        words.add(app.label("Do'stdan olish", t.name, Theme.TEXT)).left().row();
+        words.add(app.wrapped("Do'stingiz yuborgan to'plam bir bosishda o'rnatiladi. O'zingiznikini O'rnatilgan bo'limidan yuborasiz.", t.small, Theme.MUTED)).growX().left();
+        friend.add(words).growX().minWidth(0);
+        friend.add(app.button("Qo'yish", t.normal, this::ask)).width(140).height(44).padLeft(10);
+        list.add(friend).growX().padBottom(8).padRight(10).row();
         for (Pack pack : Pack.values()) {
             Table row = new Table();
             row.setBackground(t.card);
@@ -202,6 +213,67 @@ final class ContentView extends View {
             refresh();
             app.say(missing.isEmpty() ? pack.title() + " to'plami tayyor." : pack.title() + " qo'shildi. " + to + " uchun hali chiqmagan: "
                     + String.join(", ", missing) + ".", missing.isEmpty() ? Theme.GOOD : Theme.GOLD);
+        });
+    }
+
+    private void send() {
+        String from = version;
+        app.jobs.run(() -> app.launcher.letter(from), letter -> {
+            boolean shared = app.platform.share(letter.text());
+            if (!shared) {
+                Gdx.app.getClipboard().setContents(letter.text());
+            }
+            String left = letter.names().isEmpty() ? "" : " Fayldan qo'shilganlari kirmadi: " + String.join(", ", letter.names()) + ".";
+            if (!shared || !left.isEmpty()) {
+                app.say((shared ? "" : "Xabar nusxalandi, do'stingizga yuboring.") + left, left.isEmpty() ? Theme.GOOD : Theme.GOLD);
+            }
+        }, app::fail);
+    }
+
+    /** Asks for the friend's message; one that was copied just now is already there. */
+    private void ask() {
+        String copied = Gdx.app.getClipboard().getContents();
+        if (ModSet.isIn(copied)) {
+            take(copied);
+            return;
+        }
+        app.overlay(app::closeOverlay, p -> {
+            Theme t = app.theme();
+            p.add(app.label("Do'stdan olish", t.title, Theme.TEXT)).left().padBottom(10).row();
+            p.add(app.wrapped("Do'stingiz yuborgan xabarni nusxalab, shu tugmani qayta bosing yoki havolani shu yerga yozing.", t.body, Theme.MUTED))
+                    .width(460).padBottom(12).row();
+            TextField link = new TextField("", t.field);
+            link.setMessageText("visudo://set/...");
+            p.add(link).width(460).height(44).padBottom(14).row();
+            Table line = new Table();
+            line.add(app.button("Bekor qilish", t.normal, app::closeOverlay)).width(160).height(44).padRight(8);
+            line.add(app.button("Davom etish", t.primary, () -> {
+                app.closeOverlay();
+                take(link.getText());
+            })).width(160).height(44);
+            p.add(line).right();
+        });
+    }
+
+    /** Shows what is in a friend's message, and installs it if the player agrees. */
+    void take(String text) {
+        Dialogs.busy(app, "To'plam ochilmoqda", p -> app.launcher.offer(text), offer -> {
+            ModSet set = offer.set();
+            String names = String.join(", ", offer.items().stream().limit(12).map(ModSet.Item::title).toList())
+                    + (offer.items().size() > 12 ? " va yana " + (offer.items().size() - 12) + " ta" : "");
+            String unfit = offer.unfit().isEmpty() ? "" : "\n\nBu qurilmada ishlamaydi yoki topilmadi, tashlab ketiladi: " + String.join(", ", offer.unfit()) + ".";
+            String aside = offer.aside() == null ? "" : "\n\nHozirgi " + offer.aside().title() + " modlaringiz o'chmaydi, chetga olib qo'yiladi.";
+            Dialogs.confirm(app, set.version() + (set.loader() == Loader.NONE ? "" : "  ·  " + set.loader().title()) + "  ·  " + offer.items().size() + " ta",
+                    names + "." + unfit + aside + "\n\nFayllar Modrinth'dan olinadi. Faqat tanishingiz yuborgan to'plamni o'rnating.", "O'rnatish",
+                    () -> Dialogs.busy(app, "To'plam o'rnatilmoqda", p -> app.launcher.install(offer, p), missing -> {
+                        packs = false;
+                        kind = null;
+                        version = set.version();
+                        updates = null;
+                        refresh();
+                        app.say(missing.isEmpty() ? "To'plam tayyor: " + set.version() + "." : "O'rnatildi. " + set.version() + " uchun topilmadi: "
+                                + String.join(", ", missing) + ".", missing.isEmpty() ? Theme.GOOD : Theme.GOLD);
+                    }));
         });
     }
 
@@ -259,7 +331,8 @@ final class ContentView extends View {
         if (installed.isEmpty()) {
             return;
         }
-        to.add(app.iconButton(Icons.COPY, "Boshqa versiyaga ko'chirish", t.normal, this::takeAlong)).height(42).padRight(6);
+        to.add(app.iconButton(Icons.COPY, "Boshqa versiyaga", t.normal, this::takeAlong)).height(42).padRight(6);
+        to.add(app.iconButton(Icons.SEND, "Do'stga yuborish", t.normal, this::send)).height(42).padRight(6);
         if (updates == null || updates.isEmpty()) {
             to.add(app.button(checking ? "Tekshirilmoqda..." : updates == null ? "Yangilanish bormi?" : "Hammasi yangi", t.normal, this::check)).height(42);
         } else {

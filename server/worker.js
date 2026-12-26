@@ -63,6 +63,8 @@ async function route(request, env) {
   switch (`${request.method} ${url.pathname}`) {
     case 'POST /v1/accounts':
       return register(request, env);
+    case 'GET /set':
+      return page();
     case 'GET /v1/me':
       return json(shown(await owner(request, env)));
     case 'DELETE /v1/me':
@@ -92,6 +94,47 @@ async function route(request, env) {
       }
       throw new Refused(404, "Bunday manzil yo'q.");
   }
+}
+
+// --- sets of mods ---
+
+/**
+ * Turns a link that every messenger shows into one that opens the launcher. The set stands after the #, which a browser
+ * never sends, so the server does not learn what anybody plays with.
+ */
+const PAGE = `<!DOCTYPE html>
+<html lang="uz">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Visudo Launcher: modlar to'plami</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 16px; padding: 24px; box-sizing: border-box;
+  background: #0b0b0e; color: #f3efe6; font: 17px/1.5 system-ui, sans-serif; text-align: center; }
+a { padding: 14px 28px; border-radius: 14px; background: #f0b429; color: #14110a; font-weight: 700; text-decoration: none; }
+p { margin: 0; max-width: 30em; color: #b5b0a5; }
+</style>
+<h1>Modlar to'plami</h1>
+<a id="open" href="visudo://set/">Visudo Launcher'da ochish</a>
+<p>Kompyuterda: shu sahifa manzilini nusxalang va launcherda Modlar, Do'stdan olish tugmasini bosing.</p>
+<script>
+const set = location.hash.slice(1);
+if (/^[A-Za-z0-9._%-]{1,60}\\/[a-z]{1,12}\\/[A-Za-z0-9.]+$/.test(set)) {
+  document.getElementById('open').href = 'visudo://set/' + set;
+}
+</script>
+</html>`;
+
+async function page() {
+  return new Response(PAGE, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=3600',
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+    },
+  });
 }
 
 // --- accounts ---
