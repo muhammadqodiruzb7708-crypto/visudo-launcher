@@ -1,6 +1,6 @@
 // Runs the Worker on this computer, with SQLite in place of D1: node server/local.mjs [port]
 // For trying the launcher against it: visudo.server=http://127.0.0.1:8787
-// Skins only: worlds of friends need Cloudflare's own runtime, npx wrangler dev.
+// Skins only: worlds of friends and rooms need Cloudflare's own runtime, npx wrangler dev.
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';

@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { deflateSync } from 'node:zlib';
 import { database, serve } from './local.mjs';
 // A copy of its own: the first one has already made its tables in another database.
 import worker, { World } from './worker.js?worlds';
+import roomWorker, { Room } from './worker.js?rooms';
 
 let site;
 let mojang;
@@ -222,7 +224,9 @@ test('worlds of friends: listed, joined, passed on and closed', async () => {
   }
 });
 
-test('the page for sets opens the launcher and nothing else', async () => {
+test('the pages open the launcher and nothing else', async () => {
+  const invitation = await (await fetch(`${root}/room`)).text();
+  assert.match(invitation, /visudo:\/\/room\//);
   const r = await fetch(`${root}/set`);
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-type'), /^text\/html/);
@@ -237,4 +241,99 @@ test('the page for sets opens the launcher and nothing else', async () => {
   for (const bad of ['', '#javascript:alert(1)', '#1.21.1/fabric/<b>', '#//evil.example/x']) {
     assert.equal(open(bad), 'visudo://set/');
   }
+});
+
+/** Cloudflare's storage inside an object, as far as rooms need it. */
+function storage() {
+  const db = new DatabaseSync(':memory:');
+  return {
+    sql: {
+      exec(text, ...values) {
+        const q = db.prepare(text);
+        const rows = q.columns().length ? q.all(...values) : (q.run(...values), []);
+        return { toArray: () => rows, one: () => rows[0] };
+      },
+    },
+    transactionSync: (work) => work(),
+  };
+}
+
+test('a room: one opens it, others come in, and its world goes on to the next player', async () => {
+  const rooms = new Map();
+  const env = {
+    DB: database(),
+    ROOMS: {
+      idFromName: (name) => name,
+      get(id) {
+        if (!rooms.has(id)) {
+          rooms.set(id, new Room({ storage: storage() }, env));
+        }
+        return rooms.get(id);
+      },
+    },
+  };
+  const ask = async (method, path, key, body) => {
+    const r = await roomWorker.fetch(new Request(`https://v${path}`, {
+      method, headers: { authorization: `Bearer ${key}` }, body: body === undefined || body instanceof Uint8Array ? body : JSON.stringify(body),
+    }), env);
+    return { status: r.status, body: r.headers.get('content-type').startsWith('application/json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
+  };
+  const key = async (name) => (await ask('POST', '/v1/accounts', '', { name })).body.key;
+  const ali = await key('Ali_uz');
+  const vali = await key('Vali_uz');
+  const { code } = (await ask('POST', '/v1/rooms', ali, { name: 'Bizning\u202E xona', version: '1.21.1' })).body;
+  const at = `/v1/rooms/${code}`;
+  assert.equal((await ask('GET', '/v1/rooms/AAAAAAAA', ali)).status, 404);
+  assert.equal((await ask('POST', '/v1/rooms', ali, { name: 'x', version: '../..' })).status, 400);
+  assert.equal((await ask('GET', at, 'nobody')).status, 401);
+
+  const first = (await ask('POST', `${at}/enter`, ali)).body;
+  assert.deepEqual([first.role, first.name, first.epoch, first.files], ['host', 'Bizning xona', 0, []]);
+  assert.deepEqual((await ask('POST', `${at}/enter`, vali)).body, { role: 'wait', state: 'opening', host: 'Ali_uz', name: 'Bizning xona', version: '1.21.1' });
+
+  const room = rooms.get(code);
+  const line = (what) => room.fetch(new Request('https://room/', { method: 'POST', headers: { 'x-visudo': encodeURIComponent(JSON.stringify(what)) } }));
+  assert.equal((await line({ op: 'open', lease: 'wrong', world: 'W1' })).status, 409);
+  assert.equal((await line({ op: 'open', lease: first.lease, world: 'W1' })).status, 200);
+  await line({ op: 'beat', world: 'W1', players: 2 });
+  const seen = (await ask('GET', at, vali)).body;
+  assert.deepEqual([seen.state, seen.host, seen.players, seen.world, seen.mine], ['open', 'Ali_uz', 3, 'W1', false]);
+  assert.deepEqual((await ask('POST', `${at}/enter`, vali)).body.role, 'guest');
+  await line({ op: 'closed', world: 'other' });
+  assert.equal((await ask('GET', at, vali)).body.state, 'open', 'an old line says nothing about the new one');
+  await line({ op: 'closed', world: 'W1' });
+  assert.equal((await ask('POST', `${at}/enter`, vali)).body.role, 'wait');
+
+  const piece = new Uint8Array([1, 2, 3]);
+  const [one, two] = [createHash('sha256').update('1').digest('hex'), createHash('sha256').update('2').digest('hex')];
+  const files = [{ path: 'region/r.-1.0.mca', size: 5, pieces: [one] }, { path: 'level.dat', size: 1, pieces: [two] }];
+  assert.deepEqual((await ask('POST', `${at}/have?lease=${first.lease}`, ali, { pieces: [one, two] })).body.missing, [one, two]);
+  assert.equal((await ask('PUT', `${at}/pieces/${one}?lease=${first.lease}`, ali, piece)).status, 200);
+  assert.equal((await ask('PUT', `${at}/pieces/${two}?lease=no`, vali, piece)).status, 409);
+  assert.equal((await ask('POST', `${at}/save?lease=${first.lease}`, ali, { files })).status, 422, 'a piece is missing');
+  assert.equal((await ask('PUT', `${at}/pieces/${two}?lease=${first.lease}`, ali, piece)).status, 200);
+  for (const path of ['../level.dat', '/level.dat', 'a/../b.dat', 'datapacks/x.json', 'region/r.exe', 'a\\\\b.dat', '.hidden.dat', 'CON:.dat']) {
+    assert.equal((await ask('POST', `${at}/save?lease=${first.lease}`, ali, { files: [{ path, size: 1, pieces: [one] }] })).status, 400, path);
+  }
+  assert.equal((await ask('POST', `${at}/save?lease=${first.lease}`, ali, { files })).body.epoch, 1);
+  assert.equal((await ask('POST', `${at}/save?lease=${first.lease}`, ali, { files })).status, 409, 'the lease is given back');
+
+  const next = (await ask('POST', `${at}/enter`, vali)).body;
+  assert.deepEqual([next.role, next.epoch, next.files], ['host', 1, files]);
+  assert.deepEqual((await ask('GET', `${at}/pieces/${one}`, vali)).body, piece);
+  assert.equal((await ask('POST', `${at}/save?lease=${next.lease}`, vali, { files: [files[1]] })).body.epoch, 2);
+  assert.equal((await ask('GET', `${at}/pieces/${one}`, vali)).status, 404, 'nobody needs it any more');
+
+  // Somebody who never came back does not lock the room for ever.
+  const lost = (await ask('POST', `${at}/enter`, ali)).body;
+  room.keep('lease', { ...room.note('lease'), until: 1 });
+  const taken = (await ask('POST', `${at}/enter`, vali)).body;
+  assert.equal(taken.role, 'host');
+  assert.equal((await ask('POST', `${at}/save?lease=${lost.lease}`, ali, { files: [files[1]] })).status, 409);
+  assert.equal((await ask('POST', `${at}/leave?lease=${taken.lease}`, vali)).status, 200);
+  assert.equal((await ask('GET', at, ali)).body.state, 'empty');
+
+  assert.equal((await ask('DELETE', at, vali)).status, 403);
+  assert.equal((await ask('DELETE', at, ali)).status, 200);
+  assert.equal((await ask('GET', at, ali)).status, 404);
 });

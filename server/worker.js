@@ -1,9 +1,13 @@
-// Visudo server: a Cloudflare Worker with one D1 database bound as DB and a Durable Object class bound as WORLDS.
+// Visudo server: a Cloudflare Worker with one D1 database bound as DB and two Durable Object classes bound as
+// WORLDS and ROOMS.
 // How to set it up: docs/VISUDO-SERVER.md
 //
 // It keeps a name, a skin and a Minecraft name. No e-mail, password or Microsoft token ever comes here. An account is
 // opened with a random key, and only the key's hash is stored. A skin is shown to others only for a Minecraft name that
 // Mojang has confirmed, so nobody can dress somebody else.
+//
+// It keeps shared rooms too: a world that no single player owns. Whoever comes first gets the files and opens the world,
+// the others join, and when that player leaves the files come back here for the next one. No game runs on this server.
 //
 // It also brings worlds opened to LAN to friends far away: it passes the game's bytes on and looks at none of them.
 // Who may join is decided by the game itself, which asks Mojang about every player.
@@ -25,6 +29,16 @@ const HOUR = 3600;
 const SILENCE = 90;
 const MOST_GUESTS = 10;
 const MOST_MESSAGE = 256 * 1024;
+/** Rooms: files travel in packed pieces, each named after the SHA-256 of what is in it. */
+const MOST_PIECE = 1100 * 1024;
+const MOST_PIECES = 400;
+const MOST_FILES = 6000;
+const MOST_LIST = 1800 * 1024;
+/** Only what the game itself writes into a world. No data packs: they would run commands on somebody else's device. */
+const FILE = /^(?!datapacks\/)(?:[A-Za-z0-9_-][A-Za-z0-9._-]{0,80}\/){0,8}[A-Za-z0-9_-][A-Za-z0-9._-]{0,80}\.(?:dat|mca|mcc|json|png|nbt)$/;
+/** How long a player may take to open the world, and to send it back after leaving. */
+const OPENING = 900;
+const SAVING = 240;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** An answer that is the caller's fault; the launcher shows its text to the player as it is. */
@@ -59,12 +73,15 @@ async function route(request, env) {
   const texture = url.pathname.match(/^\/csl\/textures\/([0-9a-f]{64})$/);
   const world = url.pathname.match(/^\/v1\/worlds\/([A-Z0-9]{8})$/);
   const join = url.pathname.match(/^\/v1\/worlds\/([A-Z0-9]{8})\/join$/);
+  const room = url.pathname.match(/^\/v1\/rooms\/([A-Z0-9]{8})(?:\/(enter|leave|have|save)|\/pieces\/([0-9a-f]{64}))?$/);
   const player = url.pathname.match(/^\/csl\/([A-Za-z0-9_]{1,16})\.json$/);
   switch (`${request.method} ${url.pathname}`) {
     case 'POST /v1/accounts':
       return register(request, env);
     case 'GET /set':
-      return page();
+      return page("Modlar to'plami", 'set', "launcherda Modlar, Do'stdan olish tugmasini bosing", '[A-Za-z0-9._%-]{1,60}\\/[a-z]{1,12}\\/[A-Za-z0-9.]+');
+    case 'GET /room':
+      return page('Xonaga taklif', 'room', 'launcherda Xonalar, Kod bilan tugmasini bosing', '[A-Z0-9]{8}');
     case 'GET /v1/me':
       return json(shown(await owner(request, env)));
     case 'DELETE /v1/me':
@@ -79,7 +96,12 @@ async function route(request, env) {
       return worlds(await owner(request, env), env);
     case 'GET /v1/worlds/host':
       return host(await owner(request, env), request, url, env);
+    case 'POST /v1/rooms':
+      return makeRoom(await owner(request, env), request, env);
     default:
+      if (room) {
+        return inRoom(await owner(request, env), room, request, url, env);
+      }
       if (request.method === 'GET' && world) {
         return look(await owner(request, env), world[1], env);
       }
@@ -96,37 +118,35 @@ async function route(request, env) {
   }
 }
 
-// --- sets of mods ---
+// --- pages that open the launcher ---
 
 /**
- * Turns a link that every messenger shows into one that opens the launcher. The set stands after the #, which a browser
- * never sends, so the server does not learn what anybody plays with.
+ * Turns a link that every messenger shows into one that opens the launcher. What it is about stands after the #, which
+ * a browser never sends, so the server does not learn who plays what with whom.
  */
-const PAGE = `<!DOCTYPE html>
+function page(title, kind, hint, pattern) {
+  return new Response(`<!DOCTYPE html>
 <html lang="uz">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Visudo Launcher: modlar to'plami</title>
+<title>Visudo Launcher: ${title}</title>
 <style>
 body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 16px; padding: 24px; box-sizing: border-box;
   background: #0b0b0e; color: #f3efe6; font: 17px/1.5 system-ui, sans-serif; text-align: center; }
 a { padding: 14px 28px; border-radius: 14px; background: #f0b429; color: #14110a; font-weight: 700; text-decoration: none; }
 p { margin: 0; max-width: 30em; color: #b5b0a5; }
 </style>
-<h1>Modlar to'plami</h1>
-<a id="open" href="visudo://set/">Visudo Launcher'da ochish</a>
-<p>Kompyuterda: shu sahifa manzilini nusxalang va launcherda Modlar, Do'stdan olish tugmasini bosing.</p>
+<h1>${title}</h1>
+<a id="open" href="visudo://${kind}/">Visudo Launcher'da ochish</a>
+<p>Kompyuterda: shu sahifa manzilini nusxalang va ${hint}.</p>
 <script>
-const set = location.hash.slice(1);
-if (/^[A-Za-z0-9._%-]{1,60}\\/[a-z]{1,12}\\/[A-Za-z0-9.]+$/.test(set)) {
-  document.getElementById('open').href = 'visudo://set/' + set;
+const what = location.hash.slice(1);
+if (/^${pattern}$/.test(what)) {
+  document.getElementById('open').href = 'visudo://${kind}/' + what;
 }
 </script>
-</html>`;
-
-async function page() {
-  return new Response(PAGE, {
+</html>`, {
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'public, max-age=3600',
@@ -320,13 +340,18 @@ async function host(account, request, url, env) {
   await limit(env, `host ${account.key}`, 60, HOUR);
   const name = plain(url.searchParams.get('name'), 40) || 'Olam';
   const version = plain(url.searchParams.get('version'), 24);
-  const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => LETTERS[b % 32]).join('');
+  const id = code();
+  const room = url.searchParams.get('room');
+  if (room !== null) {
+    // The world of a room is found through the room, never in the open list.
+    await ask(env, room, { op: 'open', lease: url.searchParams.get('lease'), world: id });
+  }
   await env.DB.batch([
     env.DB.prepare('DELETE FROM worlds WHERE seen < ? OR owner = ?').bind(now() - SILENCE, account.key),
     env.DB.prepare('INSERT INTO worlds (id, owner, player, name, version, open, players, seen) VALUES (?, ?, ?, ?, ?, ?, 0, ?)')
-      .bind(id, account.key, account.name, name, version, url.searchParams.get('open') === '1' ? 1 : 0, now()),
+      .bind(id, account.key, account.name, name, version, room === null && url.searchParams.get('open') === '1' ? 1 : 0, now()),
   ]);
-  return line(env, account.key, request, { role: 'host', id });
+  return line(env, account.key, request, { role: 'host', id, room });
 }
 
 async function visit(account, id, request, env) {
@@ -378,7 +403,7 @@ export class World {
         close(old, 'yangi ulanish');
       }
       this.ctx.acceptWebSocket(server, ['host', what.id]);
-      server.serializeAttachment({ role: 'host', id: what.id, next: 1 });
+      server.serializeAttachment({ role: 'host', id: what.id, room: what.room, next: 1 });
       server.send(JSON.stringify({ code: what.id }));
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -426,8 +451,21 @@ export class World {
     } else if (Number.isInteger(o?.here)) {
       await this.env.DB.prepare('UPDATE worlds SET seen = ?, players = ? WHERE id = ?')
         .bind(now(), Math.max(0, Math.min(MOST_GUESTS, o.here)), at.id).run();
+      await this.tell(at, { op: 'beat', players: o.here });
       // The host hangs up when it hears nothing for long.
       socket.send('{}');
+    }
+  }
+
+  /** Lets the room know how its world is doing. */
+  async tell(at, what) {
+    if (at.room) {
+      try {
+        await ask(this.env, at.room, { ...what, world: at.id });
+      } catch (e) {
+        // The room may be gone; the world goes on without it.
+        console.error(String(e));
+      }
     }
   }
 
@@ -459,10 +497,262 @@ export class World {
       return;
     }
     await this.env.DB.prepare('DELETE FROM worlds WHERE id = ?').bind(at.id).run();
+    await this.tell(at, { op: 'closed' });
     if (!this.host()) {
       this.ctx.getWebSockets('guest').forEach((s) => close(s, 'olam yopildi'));
     }
   }
+}
+
+// --- rooms ---
+
+async function makeRoom(account, request, env) {
+  const wish = await body(request);
+  const name = plain(wish.name, 40);
+  const version = plain(wish.version, 24);
+  if (!name || !/^[A-Za-z0-9][A-Za-z0-9._ -]*$/.test(version)) {
+    throw new Refused(400, 'Xona nomi yoki versiyasi yozilmagan.');
+  }
+  await limit(env, `room ${account.key}`, 10, 24 * HOUR);
+  const id = code();
+  await ask(env, id, { op: 'make', who: account.key, info: { name, version, by: account.name, owner: account.key } });
+  return json({ code: id, name, version }, 201);
+}
+
+/** Everybody who has a profile and knows the code may come in; it is as good as a key, so it is long. */
+async function inRoom(account, [, id, verb, piece], request, url, env) {
+  const who = { who: account.key, name: account.name };
+  const lease = url.searchParams.get('lease');
+  switch (`${request.method} ${piece ? 'piece' : verb ?? ''}`) {
+    case 'GET ':
+      await limit(env, `look ${account.key}`, 1500, HOUR);
+      return ask(env, id, { op: 'look', ...who });
+    case 'DELETE ':
+      return ask(env, id, { op: 'remove', ...who });
+    case 'POST enter':
+      await limit(env, `look ${account.key}`, 1500, HOUR);
+      return ask(env, id, { op: 'enter', ...who });
+    case 'POST leave':
+      return ask(env, id, { op: 'leave', lease });
+    case 'POST have':
+      return ask(env, id, { op: 'have', lease }, await bytes(request, MOST_LIST));
+    case 'POST save':
+      return ask(env, id, { op: 'save', lease }, await bytes(request, MOST_LIST));
+    case 'PUT piece':
+      return ask(env, id, { op: 'put', lease, piece }, await bytes(request, MOST_PIECE));
+    case 'GET piece':
+      return ask(env, id, { op: 'get', piece });
+    default:
+      throw new Refused(404, "Bunday manzil yo'q.");
+  }
+}
+
+/** Asks the object that keeps this room. What it refuses is refused here as well. */
+async function ask(env, id, what, data) {
+  if (!env.ROOMS) {
+    throw new Refused(501, 'Bu serverda xonalar yoqilmagan.');
+  }
+  if (!/^[A-Z0-9]{8}$/.test(id)) {
+    throw new Refused(404, "Bunday kodli xona yo'q.");
+  }
+  const answer = await env.ROOMS.get(env.ROOMS.idFromName(id)).fetch(new Request('https://room/', {
+    method: 'POST', headers: { 'x-visudo': encodeURIComponent(JSON.stringify(what)) }, body: data,
+  }));
+  if (answer.status >= 400) {
+    throw new Refused(answer.status, (await answer.json()).error ?? '');
+  }
+  return answer;
+}
+
+/**
+ * One room: the files of its world, and who has them now. Only the player with the lease can send files, and nobody
+ * else gets one while the world is open or on its way back.
+ */
+export class Room {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, text TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS pieces (hash TEXT PRIMARY KEY, data BLOB NOT NULL)');
+  }
+
+  note(id) {
+    const row = this.sql.exec('SELECT text FROM notes WHERE id = ?', id).toArray()[0];
+    return row ? JSON.parse(row.text) : null;
+  }
+
+  keep(id, value) {
+    this.sql.exec('INSERT INTO notes (id, text) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET text = excluded.text', id, JSON.stringify(value));
+  }
+
+  async fetch(request) {
+    const what = JSON.parse(decodeURIComponent(request.headers.get('x-visudo')));
+    try {
+      const data = new Uint8Array(await request.arrayBuffer());
+      return this[`${what.op}Room`](what, data);
+    } catch (e) {
+      if (e instanceof Refused) {
+        return json({ error: e.message }, e.status);
+      }
+      throw e;
+    }
+  }
+
+  info() {
+    const info = this.note('info');
+    if (!info) {
+      throw new Refused(404, "Bunday kodli xona yo'q.");
+    }
+    return info;
+  }
+
+  /** The lease, whether or not it has run out. */
+  held(token) {
+    this.info();
+    const lease = this.note('lease');
+    if (!token || lease?.token !== token) {
+      throw new Refused(409, "Xonani boshqa o'yinchi davom ettirgan.");
+    }
+    return lease;
+  }
+
+  /** The lease while it means something. */
+  lease() {
+    const lease = this.note('lease');
+    return lease && now() < lease.until ? lease : null;
+  }
+
+  makeRoom({ info }) {
+    this.keep('info', { ...info, made: now() });
+    this.keep('files', { epoch: 0, files: [] });
+    return json({});
+  }
+
+  lookRoom({ who }) {
+    const info = this.info();
+    const lease = this.lease();
+    return json({ name: info.name, version: info.version, by: info.by, mine: info.owner === who, state: lease?.state ?? 'empty',
+      host: lease?.name ?? '', world: lease?.state === 'open' ? lease.world : '', players: lease?.state === 'open' ? lease.players + 1 : 0 });
+  }
+
+  enterRoom({ who, name }) {
+    const info = this.info();
+    const lease = this.lease();
+    if (lease?.state === 'open') {
+      return json({ role: 'guest', world: lease.world, host: lease.name, name: info.name, version: info.version });
+    }
+    // Whoever comes back after a crash while opening or saving does not have to wait for themselves.
+    if (lease && lease.who !== who) {
+      return json({ role: 'wait', state: lease.state, host: lease.name, name: info.name, version: info.version });
+    }
+    const token = randomKey();
+    this.keep('lease', { token, who, name, state: 'opening', world: '', players: 0, until: now() + OPENING });
+    return json({ role: 'host', lease: token, name: info.name, version: info.version, ...this.note('files') });
+  }
+
+  leaveRoom({ lease }) {
+    this.held(lease);
+    this.sql.exec("DELETE FROM notes WHERE id = 'lease'");
+    return json({});
+  }
+
+  openRoom({ lease, world }) {
+    this.keep('lease', { ...this.held(lease), state: 'open', world, players: 0, until: now() + SILENCE });
+    return json({});
+  }
+
+  beatRoom({ world, players }) {
+    const lease = this.note('lease');
+    if (lease?.world === world) {
+      this.keep('lease', { ...lease, players: Math.max(0, Math.min(MOST_GUESTS, players)), until: now() + SILENCE });
+    }
+    return json({});
+  }
+
+  /** The line to the player with the world is gone: now the files should come back. */
+  closedRoom({ world }) {
+    const lease = this.note('lease');
+    if (lease?.world === world && lease.state === 'open') {
+      this.keep('lease', { ...lease, state: 'saving', until: now() + SAVING });
+    }
+    return json({});
+  }
+
+  /** Tells which pieces of a list are not here yet. Whoever is still sending keeps the lease. */
+  haveRoom({ lease }, data) {
+    this.keep('lease', { ...this.held(lease), state: 'saving', until: now() + SAVING });
+    const wanted = pieces(parse(data).pieces);
+    return json({ missing: wanted.filter((h) => !this.sql.exec('SELECT 1 FROM pieces WHERE hash = ?', h).toArray().length) });
+  }
+
+  putRoom({ lease, piece }, data) {
+    const held = this.held(lease);
+    if (this.sql.exec('SELECT count(*) AS n FROM pieces').one().n >= MOST_PIECES * 2) {
+      throw new Refused(413, 'Xona juda katta bo\'lib ketdi.');
+    }
+    this.sql.exec('INSERT INTO pieces (hash, data) VALUES (?, ?) ON CONFLICT DO NOTHING', piece, data);
+    this.keep('lease', { ...held, state: 'saving', until: now() + SAVING });
+    return json({});
+  }
+
+  getRoom({ piece }) {
+    this.info();
+    const row = this.sql.exec('SELECT data FROM pieces WHERE hash = ?', piece).toArray()[0];
+    if (!row) {
+      throw new Refused(404, 'Fayl topilmadi.');
+    }
+    return new Response(row.data, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' } });
+  }
+
+  /** Everything or nothing: the old world stays until every piece of the new one is here. */
+  saveRoom({ lease }, data) {
+    this.held(lease);
+    const files = parse(data).files;
+    if (!Array.isArray(files) || !files.length || files.length > MOST_FILES
+        || !files.every((f) => typeof f?.path === 'string' && FILE.test(f.path) && Number.isSafeInteger(f.size) && f.size >= 0)) {
+      throw new Refused(400, "Olam fayllari ro'yxati noto'g'ri.");
+    }
+    const used = new Set(files.flatMap((f) => pieces(f.pieces)));
+    if (used.size > MOST_PIECES) {
+      throw new Refused(413, "Xona juda katta bo'lib ketdi.");
+    }
+    const here = new Set(this.sql.exec('SELECT hash FROM pieces').toArray().map((r) => r.hash));
+    if ([...used].some((h) => !here.has(h))) {
+      throw new Refused(422, "Olamning bir qismi yetib kelmadi. Qayta urinib ko'ring.");
+    }
+    const epoch = this.note('files').epoch + 1;
+    this.ctx.storage.transactionSync(() => {
+      this.keep('files', { epoch, files: files.map((f) => ({ path: f.path, size: f.size, pieces: f.pieces })) });
+      [...here].filter((h) => !used.has(h)).forEach((h) => this.sql.exec('DELETE FROM pieces WHERE hash = ?', h));
+      this.sql.exec("DELETE FROM notes WHERE id = 'lease'");
+    });
+    return json({ epoch });
+  }
+
+  removeRoom({ who }) {
+    if (this.info().owner !== who) {
+      throw new Refused(403, "Xonani faqat uni ochgan o'yinchi o'chira oladi.");
+    }
+    this.sql.exec('DELETE FROM notes');
+    this.sql.exec('DELETE FROM pieces');
+    return json({ deleted: true });
+  }
+}
+
+function parse(data) {
+  try {
+    return JSON.parse(new TextDecoder().decode(data)) ?? {};
+  } catch {
+    throw new Refused(400, "So'rov noto'g'ri.");
+  }
+}
+
+function pieces(list) {
+  if (!Array.isArray(list) || list.length > MOST_PIECES || !list.every((h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h))) {
+    throw new Refused(list?.length > MOST_PIECES ? 413 : 400, "Xona juda katta yoki ro'yxat noto'g'ri.");
+  }
+  return list;
 }
 
 function close(socket, why) {
@@ -487,12 +777,12 @@ async function body(request) {
   }
 }
 
-async function bytes(request) {
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_SKIN) {
+async function bytes(request, most = MAX_SKIN) {
+  if (Number(request.headers.get('content-length') ?? 0) > most) {
     throw new Refused(413, 'Fayl juda katta.');
   }
   const data = new Uint8Array(await request.arrayBuffer());
-  if (data.length > MAX_SKIN) {
+  if (data.length > most) {
     throw new Refused(413, 'Fayl juda katta.');
   }
   return data;
@@ -509,6 +799,10 @@ async function limit(env, what, most, seconds) {
   if (row.used > most) {
     throw new Refused(429, "Juda ko'p urinish. Keyinroq qayta urinib ko'ring.");
   }
+}
+
+function code() {
+  return [...crypto.getRandomValues(new Uint8Array(8))].map((b) => LETTERS[b % 32]).join('');
 }
 
 function randomKey() {

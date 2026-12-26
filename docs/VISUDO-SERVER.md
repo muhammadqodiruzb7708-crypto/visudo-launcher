@@ -1,10 +1,11 @@
 # Visudo serverini ochish
 
-Bu server uch ishni qiladi:
+Bu server to'rt ishni qiladi:
 
 1. **Skin**: o'yinchining skinini boshqa Visudo o'yinchilariga ko'rsatadi.
 2. **Uzoqdagi do'stlar**: LAN'ga ochilgan olamni internet orqali boshqa Visudo o'yinchilariga ulab beradi. Bir Wi-Fi shart emas, routerda port ochish ham shart emas.
-3. **To'plam havolasi**: do'stga yuborilgan modlar ro'yxati messenjerda bosiladigan `https` havola bo'ladi (`/set` sahifasi launcherni ochadi). Ro'yxat `#` dan keyin turadi, serverga yetib bormaydi.
+3. **Xonalar**: guruhning umumiy olamini saqlaydi va kirgan o'yinchiga beradi. O'yin bu serverda ishlamaydi, uni birinchi kirgan o'yinchining qurilmasi yuritadi.
+4. **To'plam havolasi**: do'stga yuborilgan modlar ro'yxati messenjerda bosiladigan `https` havola bo'ladi (`/set` sahifasi launcherni ochadi). Ro'yxat `#` dan keyin turadi, serverga yetib bormaydi.
 
 Usiz ham launcher ishlaydi: to'plam nusxalanadigan matn bo'lib yuboriladi, skinni o'yinchining o'zi ko'radi, LAN esa bir Wi-Fi ichida qoladi.
 
@@ -17,7 +18,7 @@ Cloudflare'ning **bepul** tarifida ishlaydi. Pullik tarifga o'tmang, kerak emas.
 3. Sozlamalarda: **Project name** `visudo`, **Root directory** (yoki Path) `server`, **Deploy command** `npx wrangler deploy`. Build command bo'sh qoladi. Fayllar hali `main` da bo'lmasa, **Production branch** ga `ai/launcher-core` yozing.
 4. **Deploy**. Baza ham, o'yin ulagichi ham `server/wrangler.toml` bo'yicha o'zi yaratiladi.
 5. Manzil `https://visudo.<nom>.workers.dev` ko'rinishida bo'ladi. Uni brauzerda ochsangiz, `Bunday manzil yo'q` degan javob chiqishi kerak: server ishlayapti.
-6. Shu manzilni `core/src/main/resources/dev/visudo/launcher/launcher.properties` faylidagi `visudo.server=` qatoriga yozing va launcherni qayta yig'ing. Manzil maxfiy emas.
+6. Shu manzilni launcherda **Xonalar** yoki **Sozlash → Ulanishlar** orqali yozing (shu qurilma uchun). Do'stlaringiz yozib o'tirmasligi uchun uni `core/src/main/resources/dev/visudo/launcher/launcher.properties` faylidagi `visudo.server=` qatoriga yozing va launcherni qayta yig'ing. Manzil maxfiy emas.
 
 Jadvallar birinchi so'rovda o'zi yaratiladi. Cloudflare menyusidagi nomlar o'zgarib turadi; boshqacha chiqsa, ekran rasmini yuboring.
 
@@ -25,7 +26,13 @@ Jadvallar birinchi so'rovda o'zi yaratiladi. Cloudflare menyusidagi nomlar o'zga
 
 Kuniga 100 000 so'rov, WebSocket xabarlari 20 tasi 1 so'rov hisoblanadi (Durable Objects narxlari sahifasi). O'yinchi va olam orasida sekundiga taxminan 50 ta xabar o'tadi, bu hisobda uzoqdan o'ynash kuniga jami **10 soatcha** (masalan, 5 kishi 2 soatdan). Bu hisob, o'lchov emas. Chegaradan oshsa, uzoqdagi o'yin ertangi kungacha to'xtaydi (UTC 00:00), pul yechilmaydi.
 
+## Xonalar qancha joy oladi
+
+Bitta xona siqilgan holda 400 MB gacha, bepul tarifda hammasiga 5 GB. Yangi olam 10-20 MB. Har safar faqat o'zgargan 1 MB li bo'laklar yuriladi. O'yinchi chiqqanda telefoni o'chib qolsa, olam unda qoladi va launcher keyingi ochilganda yuboriladi; 4 daqiqa ichida yuborilmasa, xona boshqalarga eski holatidan ochiladi va u o'ynagan nusxa o'zining Olamlar ro'yxatida qoladi.
+
 ## Nima saqlanadi
+
+Xona uchun: nomi, versiyasi, ochgan o'yinchi va olam fayllari. Xonani ochgan o'yinchi uni butunlay o'chira oladi.
 
 Ism, skin rasmi, tasdiqlangan Minecraft nomi va kalitning SHA-256 xeshi. Ochiq olam uchun: nomi, versiyasi va o'yinchilar soni, u yopilgach o'chadi. Parol, e-pochta va Microsoft tokeni serverga kelmaydi. IP manzil faqat xesh ko'rinishida, ko'pi bilan bir kun (soxta akkauntlarni cheklash uchun). O'yinning o'z xabarlari serverdan o'tadi, lekin saqlanmaydi. O'yinchi akkauntini launcherdan butunlay o'chira oladi.
 
