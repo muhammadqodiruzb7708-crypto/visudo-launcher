@@ -11,6 +11,8 @@ import net.kdt.pojavlaunch.tasks.AsyncAssetManager;
 
 import org.apache.commons.io.FileUtils;
 
+import net.kdt.pojavlaunch.prefs.LauncherPreferences;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -162,5 +164,19 @@ public final class Engine {
     /** Lets the player send the last game's log with any app of theirs. */
     public static void shareLog(Context context) {
         LogShare.send(context, log());
+    }
+
+    /** How much of the screen's own resolution the game is drawn in, 0..1. Only meaningful in the game's process. */
+    public static float sharpness() {
+        return LauncherPreferences.PREF_SCALE_FACTOR;
+    }
+
+    /** Changes it, also while the game runs. Only on the screen's own thread. */
+    public static void sharpness(Activity game, float factor) {
+        LauncherPreferences.PREF_SCALE_FACTOR = factor;
+        MinecraftGLSurface picture = game.findViewById(R.id.main_game_render_view);
+        if (picture != null && picture.getWidth() > 0) {
+            picture.refreshSize();
+        }
     }
 }

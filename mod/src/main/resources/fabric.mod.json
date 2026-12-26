@@ -3,7 +3,7 @@
   "id": "visudo_entry",
   "version": "${version}",
   "name": "Visudo: olamga kirish",
-  "description": "Olamga kirganda kamera tepadan uchib tushadi. Visudo Launcher qo'yadi.",
+  "description": "Olamga kirganda kamera tepadan uchib tushadi, serverdan chiqqanda launcher qaytadi. Visudo Launcher qo'yadi.",
   "authors": ["MQAH"],
   "environment": "client",
   "mixins": ["visudo-entry.mixins.json"],

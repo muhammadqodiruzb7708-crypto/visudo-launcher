@@ -110,7 +110,7 @@ final class Game {
         return (Boolean) question.invoke(stateAt.invoke(world.get(minecraft), at)) != leaves;
     }
 
-    private static Field field(Class<?> c, String name) throws NoSuchFieldException {
+    static Field field(Class<?> c, String name) throws NoSuchFieldException {
         Field f = find(c, name);
         if (f == null) {
             throw new NoSuchFieldException(c.getName() + "." + name);
@@ -118,7 +118,7 @@ final class Game {
         return f;
     }
 
-    private static Field find(Class<?> c, String name) {
+    static Field find(Class<?> c, String name) {
         for (Class<?> k = c; k != null; k = k.getSuperclass()) {
             for (Field f : k.getDeclaredFields()) {
                 if (f.getName().equals(name)) {
@@ -130,7 +130,7 @@ final class Game {
         return null;
     }
 
-    private static Method method(Class<?> c, String name, Class<?>... parameters) throws NoSuchMethodException {
+    static Method method(Class<?> c, String name, Class<?>... parameters) throws NoSuchMethodException {
         Method m = findMethod(c, name, parameters);
         if (m == null) {
             throw new NoSuchMethodException(c.getName() + "." + name);

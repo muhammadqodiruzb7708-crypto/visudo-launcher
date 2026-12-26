@@ -26,7 +26,9 @@ public final class Entry {
     private static final double WALKED = 0.35;
 
     private static Game game;
-    private static boolean over;
+    private static boolean over = !Wishes.FLIGHT;
+    private static boolean told;
+    private static boolean paced = Wishes.PACE;
     private static boolean flying;
     private static boolean hudBefore;
     private static long last;
@@ -40,7 +42,8 @@ public final class Entry {
 
     /** Called for every picture, right after the game has put the camera into the player's head. */
     public static void frame(Object camera) {
-        if (over) {
+        if (over && told) {
+            pace(camera);
             return;
         }
         try {
@@ -54,13 +57,35 @@ public final class Entry {
                 if (game.screenOpen()) {
                     return;
                 }
+                if (!told) {
+                    told = true;
+                    System.out.println(SEEN);
+                }
+                if (over) {
+                    return;
+                }
                 begin(camera);
             }
             fly(camera);
         } catch (ReflectiveOperationException | RuntimeException e) {
             // A version that is built differently: it is simply entered the usual way.
             System.out.println("[Visudo] no flight in this version: " + e);
+            told = true;
+            paced = false;
             end();
+        }
+    }
+
+    private static void pace(Object camera) {
+        if (!paced) {
+            return;
+        }
+        try {
+            if (!game.screenOpen()) {
+                Pace.picture(game.position(camera), game.yaw(camera));
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            paced = false;
         }
     }
 
@@ -75,7 +100,6 @@ public final class Entry {
             // In a house or a cave there is no way down from the sky.
             time = SKY_ENDS;
         }
-        System.out.println(SEEN);
     }
 
     private static void fly(Object camera) throws ReflectiveOperationException {

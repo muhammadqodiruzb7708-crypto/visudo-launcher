@@ -4,7 +4,7 @@
   "package": "dev.visudo.entry.mixin",
   "plugin": "dev.visudo.entry.Fits",
   "compatibilityLevel": "JAVA_8",
-  "client": ["Camera1", "Camera26"],
+  "client": ["Camera1", "Camera26", "Client1", "Client26"],
   "injectors": {
     "defaultRequire": 0
   }
