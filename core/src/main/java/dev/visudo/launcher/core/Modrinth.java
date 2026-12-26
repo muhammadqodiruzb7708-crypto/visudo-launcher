@@ -35,6 +35,16 @@ public final class Modrinth {
         final String folder;
         private final String loader;
 
+        /** Null for things we do not install. */
+        static Kind of(String type) {
+            for (Kind k : values()) {
+                if (k.type.equals(type)) {
+                    return k;
+                }
+            }
+            return null;
+        }
+
         Kind(String type, String folder, String loader) {
             this.type = type;
             this.folder = folder;
@@ -141,18 +151,24 @@ public final class Modrinth {
         return added;
     }
 
+    /** What Modrinth itself knows about these projects; those that do not exist are missing in the answer. */
+    static List<JsonObject> projects(List<String> ids) throws IOException {
+        List<JsonObject> out = new ArrayList<>();
+        for (int from = 0; from < ids.size(); from += 100) {
+            JsonArray some = new JsonArray();
+            ids.subList(from, Math.min(ids.size(), from + 100)).forEach(some::add);
+            Json.parse(Http.get(API + "/projects?ids=" + Http.encode(some.toString()))).getAsJsonArray().forEach(e -> out.add(e.getAsJsonObject()));
+        }
+        return out;
+    }
+
     /** The versions of the game every one of these projects has files for. */
     static Map<String, Set<String>> gameVersions(List<String> projectIds) throws IOException {
         Map<String, Set<String>> out = new HashMap<>();
-        for (int from = 0; from < projectIds.size(); from += 100) {
-            JsonArray ids = new JsonArray();
-            projectIds.subList(from, Math.min(projectIds.size(), from + 100)).forEach(ids::add);
-            for (JsonElement e : Json.parse(Http.get(API + "/projects?ids=" + Http.encode(ids.toString()))).getAsJsonArray()) {
-                JsonObject p = e.getAsJsonObject();
-                Set<String> versions = new HashSet<>();
-                Json.arr(p, "game_versions").forEach(v -> versions.add(v.getAsString()));
-                out.put(Json.str(p, "id", ""), versions);
-            }
+        for (JsonObject p : projects(projectIds)) {
+            Set<String> versions = new HashSet<>();
+            Json.arr(p, "game_versions").forEach(v -> versions.add(v.getAsString()));
+            out.put(Json.str(p, "id", ""), versions);
         }
         return out;
     }

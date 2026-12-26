@@ -1,5 +1,6 @@
 package dev.visudo.launcher.core;
 
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -350,11 +351,12 @@ public final class Launcher {
         settings.graphics.apply(instance.dir());
         instance = quickened(instance, account, progress);
         instance = dressed(instance, account, account == null ? guest : account.name(), progress);
-        boolean flight = settings.flight && target != LaunchPlan.Target.MENU && versions().compare(instance.game(), EntryMod.SINCE) >= 0;
+        boolean known = versions().compare(instance.game(), EntryMod.SINCE) >= 0;
         try {
-            EntryMod.put(instance, flight);
+            EntryMod.put(instance, known && settings.flight && target != LaunchPlan.Target.MENU, known && target.server() != null,
+                    known && engine != null && settings.resolution == 0);
         } catch (IOException e) {
-            notice = "Kirish animatsiyasi qo'yilmadi: " + e.getMessage();
+            notice = "O'yin ichidagi yordamchi qo'yilmadi: " + e.getMessage();
         }
         Installer.Installed ready = prepare(instance, progress);
         if (account == null && instance.loader() != Loader.NONE && ready.json().has("minecraftArguments")) {
@@ -475,6 +477,82 @@ public final class Launcher {
                 }
             }
             missing.addAll(Modrinth.installAll(kind, wanted, target, progress));
+        }
+        return missing;
+    }
+
+    /** Everything installed into a version, as a message for a friend. */
+    public ModSet.Letter letter(String version) throws IOException, LauncherException {
+        List<String> ids = new ArrayList<>();
+        List<String> own = new ArrayList<>();
+        for (Modrinth.Installed i : installed(version)) {
+            if (i.projectId() == null || i.projectId().isEmpty()) {
+                own.add(i.title());
+            } else if (!i.projectId().equals(SkinMod.PROJECT) && !ids.contains(i.projectId())) {
+                // The skin mod belongs to the launcher: a friend who needs it has it already.
+                ids.add(i.projectId());
+            }
+        }
+        if (ids.isEmpty()) {
+            throw new LauncherException("Yuborish uchun Modrinth'dan o'rnatilgan mod yoki resurspak kerak.");
+        }
+        Loader loader = instances.get(version).loader();
+        String page = visudo.setPage();
+        String text = "Mening Minecraft to'plamim: " + version + (loader == Loader.NONE ? "" : ", " + loader.title()) + ", " + ids.size() + " ta.\n"
+                + (page == null ? "Nusxa oling va Visudo Launcher'da Modlar > Do'stdan olish tugmasini bosing:\n" : "Visudo Launcher'da oching:\n")
+                + new ModSet(version, loader, ids).link(page);
+        return new ModSet.Letter(text, ids.size(), own);
+    }
+
+    /** Looks up what a friend has sent. The names come from Modrinth and not from the message. */
+    public ModSet.Offer offer(String text) throws IOException, LauncherException {
+        ModSet set = ModSet.read(text);
+        if (versions().find(set.version()) == null) {
+            throw new LauncherException("To'plam " + set.version() + " versiyasi uchun, bunday versiya topilmadi.");
+        }
+        if (!loaders().contains(set.loader())) {
+            throw new LauncherException("To'plam " + set.loader().title() + " uchun yig'ilgan, u telefonda ishlamaydi.");
+        }
+        List<ModSet.Item> items = new ArrayList<>();
+        List<String> unfit = new ArrayList<>();
+        List<JsonObject> known = Modrinth.projects(set.projects());
+        for (JsonObject p : known) {
+            Modrinth.Kind kind = Modrinth.Kind.of(Json.str(p, "project_type", ""));
+            String id = Json.str(p, "id", "");
+            if (kind == null || onPhone() && Pack.NOT_ON_PHONES.contains(id)) {
+                unfit.add(Json.str(p, "title", id));
+            } else {
+                items.add(new ModSet.Item(id, Json.str(p, "title", id), kind));
+            }
+        }
+        if (known.size() < set.projects().size()) {
+            unfit.add("Modrinth'da topilmagan " + (set.projects().size() - known.size()) + " ta");
+        }
+        if (items.isEmpty()) {
+            throw new LauncherException("To'plamdagi modlar Modrinth'da topilmadi.");
+        }
+        Loader now = instances.get(set.version()).loader();
+        boolean aside = set.loader() != Loader.NONE && now != Loader.NONE && now != set.loader();
+        return new ModSet.Offer(set, items, unfit, aside ? now : null);
+    }
+
+    /** Installs what a friend has sent, next to what is there already. Returns the names of what could not be had. */
+    public List<String> install(ModSet.Offer offer, Progress progress) throws IOException, LauncherException {
+        String version = offer.set().version();
+        requireStopped(version);
+        Loader loader = offer.set().loader();
+        if (loader != Loader.NONE && instances.get(version).loader() != loader) {
+            setLoader(version, loader, progress);
+        }
+        List<String> missing = new ArrayList<>();
+        for (Modrinth.Kind kind : Modrinth.Kind.values()) {
+            Map<String, String> wanted = new LinkedHashMap<>();
+            offer.items().stream().filter(i -> i.kind() == kind).forEach(i -> wanted.put(i.id(), i.title()));
+            if (kind == Modrinth.Kind.MOD && loader == Loader.NONE && instances.get(version).loader() == Loader.NONE) {
+                missing.addAll(wanted.values());
+                continue;
+            }
+            missing.addAll(Modrinth.installAll(kind, wanted, instances.get(version), progress));
         }
         return missing;
     }
