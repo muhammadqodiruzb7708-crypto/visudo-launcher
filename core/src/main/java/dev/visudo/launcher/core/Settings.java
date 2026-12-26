@@ -14,6 +14,16 @@ public final class Settings {
     public boolean snapshots;
     /** Only on phones. */
     public Renderer renderer = Renderer.AUTO;
+    /** Puts the player's Visudo skin, and other players', into the game with a small mod. */
+    public boolean skins = true;
+    /** Buttons over the game; only on phones. */
+    public Controls.Layout buttons = Controls.Layout.JOYSTICK;
+    public Controls.Style buttonStyle = Controls.Style.GLASS;
+    /** Percent of the usual size. */
+    public int buttonSize = 100;
+    public int buttonOpacity = 100;
+    /** Counts how often the player asked for fresh buttons, throwing away own changes. */
+    public int buttonRevision;
     /** Version of the big "play" button; empty = the newest release. */
     public String playVersion = "";
 
@@ -21,6 +31,12 @@ public final class Settings {
         Settings s = Json.load(file, Settings.class, new Settings());
         if (s.renderer == null) {
             s.renderer = Renderer.AUTO;
+        }
+        if (s.buttons == null) {
+            s.buttons = Controls.Layout.JOYSTICK;
+        }
+        if (s.buttonStyle == null) {
+            s.buttonStyle = Controls.Style.GLASS;
         }
         return s;
     }

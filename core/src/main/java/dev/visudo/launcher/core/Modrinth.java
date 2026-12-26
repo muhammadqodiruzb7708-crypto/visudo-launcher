@@ -140,6 +140,43 @@ public final class Modrinth {
         return added;
     }
 
+    /** Fails when the mod has nothing for this version of the game. */
+    static void requireFile(String projectId, String title, Instances.Instance instance) throws IOException, LauncherException {
+        if (newest(Kind.MOD, projectId, instance) == null) {
+            throw noFile(Kind.MOD, title, instance);
+        }
+    }
+
+    private static LauncherException noFile(Kind kind, String title, Instances.Instance instance) {
+        return new LauncherException(title + ": " + instance.game() + (kind == Kind.MOD ? " " + instance.loader().title() : "")
+                + " uchun fayl topilmadi.");
+    }
+
+    /** The newest fitting file, or null. The list is newest first; a stable file wins over a newer test build. */
+    private static JsonObject newest(Kind kind, String projectId, Instances.Instance instance) throws IOException {
+        JsonObject first = null;
+        for (JsonElement e : Json.parse(Http.get(API + "/project/" + Http.encode(projectId) + "/version?loaders="
+                + Http.encode(kind.loaders(instance.loader()).toString()) + "&game_versions="
+                + Http.encode("[\"" + instance.game() + "\"]"))).getAsJsonArray()) {
+            JsonObject v = e.getAsJsonObject();
+            if (Json.str(v, "version_type", "").equals("release")) {
+                return v;
+            }
+            first = first == null ? v : first;
+        }
+        return first;
+    }
+
+    /** Installs one mod with only what it cannot do without. */
+    static void installAlone(String projectId, String title, Instances.Instance instance, Progress progress)
+            throws IOException, LauncherException {
+        Set<String> seen = new HashSet<>();
+        installed(instance).forEach(i -> seen.add(i.projectId()));
+        if (!seen.contains(projectId)) {
+            add(Kind.MOD, projectId, null, title, instance, seen, new ArrayList<>(), progress);
+        }
+    }
+
     /** Shaders are drawn by the Iris mod. */
     static List<Installed> requireIris(Instances.Instance instance, Progress progress) throws IOException, LauncherException {
         return installed(instance).stream().anyMatch(i -> i.projectId().equals(IRIS)) ? List.of()
@@ -150,27 +187,11 @@ public final class Modrinth {
                             Set<String> seen, List<Installed> added, Progress progress) throws IOException, LauncherException {
         progress.check();
         seen.add(projectId);
-        JsonObject version = null;
-        if (versionId != null) {
-            version = Http.getObject(API + "/version/" + Http.encode(versionId));
-        } else {
-            String loaders = kind.loaders(instance.loader()).toString();
-            for (JsonElement e : Json.parse(Http.get(API + "/project/" + Http.encode(projectId) + "/version?loaders="
-                    + Http.encode(loaders) + "&game_versions=" + Http.encode("[\"" + instance.game() + "\"]"))).getAsJsonArray()) {
-                JsonObject v = e.getAsJsonObject();
-                // The list is newest first; a stable file wins over a newer test build.
-                if (version == null || Json.str(v, "version_type", "").equals("release")) {
-                    version = v;
-                    if (Json.str(v, "version_type", "").equals("release")) {
-                        break;
-                    }
-                }
-            }
-        }
+        JsonObject version = versionId != null ? Http.getObject(API + "/version/" + Http.encode(versionId))
+                : newest(kind, projectId, instance);
         String name = title != null ? title : title(projectId);
         if (version == null) {
-            throw new LauncherException(name + ": " + instance.game() + (kind == Kind.MOD ? " " + instance.loader().title() : "")
-                    + " uchun fayl topilmadi.");
+            throw noFile(kind, name, instance);
         }
         addDependencies(version, instance, seen, added, progress);
         Installed record = fetch(kind, projectId, version, name, instance, progress);

@@ -3,7 +3,6 @@ package dev.visudo.launcher.core;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 
 /** Keeps the signed-in account between starts. */
 public final class Accounts {
@@ -61,13 +60,7 @@ public final class Accounts {
     private Account keep(Account a) throws IOException {
         // The file holds tokens: it is created empty and private before anything is written into it.
         Files.createDirectories(file.getParent());
-        Path part = file.resolveSibling("account.json.part");
-        Files.deleteIfExists(part);
-        if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-            Files.createFile(part, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-        }
-        Files.writeString(part, Json.GSON.toJson(a));
-        Files.move(part, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        FileTools.writePrivate(file, Json.GSON.toJson(a));
         current = a;
         return a;
     }

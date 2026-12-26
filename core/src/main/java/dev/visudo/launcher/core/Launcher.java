@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Everything the screens need. Methods that take a {@link Progress} or talk to the internet block, so they
@@ -24,11 +25,13 @@ public final class Launcher {
     private final Engine engine;
     private final Settings settings;
     private final Accounts accounts;
+    private final Visudo visudo;
     private final Servers servers;
     private final Instances instances;
     private final List<GameSession> sessions = new ArrayList<>();
     private Versions versions;
     private Protocols protocols;
+    private volatile String notice;
 
     public Launcher() {
         this(Os.CURRENT.defaultRoot(), Os.CURRENT.officialMinecraft(), Os.CURRENT, null);
@@ -42,6 +45,7 @@ public final class Launcher {
         this.engine = engine;
         this.settings = Settings.load(this.root.resolve("settings.json"));
         this.accounts = new Accounts(this.root.resolve("account.json"), BuildInfo.MICROSOFT_CLIENT_ID);
+        this.visudo = new Visudo(this.root, BuildInfo.VISUDO_SERVER);
         this.servers = new Servers(this.root.resolve("servers.json"));
         this.instances = new Instances(this.root.resolve("instances"));
     }
@@ -61,6 +65,18 @@ public final class Launcher {
 
     public void saveSettings() throws IOException {
         settings.save(root.resolve("settings.json"));
+    }
+
+    /** The launcher's own profile with the player's skin. */
+    public Visudo visudo() {
+        return visudo;
+    }
+
+    /** Something the player should know about the last start, once; or null. */
+    public String takeNotice() {
+        String n = notice;
+        notice = null;
+        return n;
     }
 
     public Accounts accounts() {
@@ -199,6 +215,9 @@ public final class Launcher {
         if (engine != null && sessionRunning()) {
             throw new LauncherException("Avval ochiq turgan o'yindan chiqing.");
         }
+        // Without an account only the official demo opens; a Visudo name is only a name there.
+        String guest = visudo.current() == null ? "Player" : visudo.current().name();
+        instance = dressed(instance, account, account == null ? guest : account.name(), progress);
         Installer.Installed ready = prepare(instance, progress);
         if (account == null && instance.loader() != Loader.NONE && ready.json().has("minecraftArguments")) {
             // Old mod loaders drop the "demo" argument and would open the full game without an account.
@@ -208,18 +227,65 @@ public final class Launcher {
         progress.stage("Minecraft " + instance.game() + " ochilmoqda");
         GameSession session;
         if (engine == null) {
-            List<String> command = LaunchPlan.command(ready, account, target, instance.dir(), settings.effectiveMemory(), os);
+            List<String> command = LaunchPlan.command(ready, account, guest, target, instance.dir(), settings.effectiveMemory(), os);
             session = ProcessSession.start(instance.game(), command, instance.dir());
         } else {
-            List<String> arguments = LaunchPlan.arguments(ready, account, target, instance.dir(), os);
+            List<String> arguments = LaunchPlan.arguments(ready, account, guest, target, instance.dir(), os);
             session = engine.start(new Engine.Start(instance.game(), ready.json().toString(), ready.jar(), ready.logConfig(),
                     instance.dir(), Installer.javaVersion(ready.json()), settings.memoryMb,
-                    renderer(instance.game()), arguments));
+                    renderer(instance.game()), controls(), arguments));
         }
         synchronized (sessions) {
             sessions.add(session);
         }
         return session;
+    }
+
+    /**
+     * Prepares Visudo skins for this start. Skins are never worth a game that does not open, so whatever goes wrong here
+     * is only told to the player.
+     */
+    private Instances.Instance dressed(Instances.Instance instance, Account account, String player, Progress progress)
+            throws IOException, LauncherException {
+        Path skin = visudo.skin();
+        boolean ready = SkinMod.installed(instance);
+        boolean wanted = settings.skins && visudo.current() != null && (skin != null || visudo.online());
+        if (!wanted) {
+            if (ready) {
+                SkinMod.configure(instance.dir(), player, null, false, null);
+            }
+            return instance;
+        }
+        try {
+            if (visudo.online()) {
+                progress.stage("Skin serverga yuborilmoqda");
+                visudo.send(account);
+            }
+        } catch (IOException | LauncherException e) {
+            notice = "Skin serverga yuborilmadi, boshqalar hozircha eskisini ko'radi: " + e.getMessage();
+        }
+        if (!ready && account == null && versions().compare(instance.game(), "1.13") < 0) {
+            // Such a version cannot open its demo with a mod loader.
+            return instance;
+        }
+        try {
+            if (!ready) {
+                requireStopped(instance.game());
+                progress.stage("Skin modi tayyorlanmoqda");
+                if (instance.loader() == Loader.NONE) {
+                    // The loader is added only when the mod exists for this version of the game.
+                    Instances.Instance trial = new Instances.Instance(instance.game(), Loader.FABRIC,
+                            Loaders.newest(Loader.FABRIC, instance.game()), instance.dir());
+                    Modrinth.requireFile(SkinMod.PROJECT, SkinMod.TITLE, trial);
+                    instance = instances.withLoader(instance, Loader.FABRIC, trial.loaderVersion());
+                }
+                Modrinth.installAlone(SkinMod.PROJECT, SkinMod.TITLE, instance, progress);
+            }
+            SkinMod.configure(instance.dir(), player, skin, visudo.current().slim(), visudo.skinRoot());
+        } catch (IOException | LauncherException e) {
+            notice = "O'yin Visudo skinisiz ochildi: " + e.getMessage();
+        }
+        return instance;
     }
 
     /** 26.2 and later need more of OpenGL than a translation to the phone's own graphics can give, so they go through Vulkan. */
@@ -228,6 +294,13 @@ public final class Launcher {
             return settings.renderer;
         }
         return versions().compare(game, "26.1.2") > 0 ? Renderer.ZINK : Renderer.MOBILE_GLUES;
+    }
+
+    private Engine.ControlsFile controls() {
+        Settings s = settings;
+        String name = String.format(Locale.ROOT, "%s-%s-%d-%d-%d", s.buttons, s.buttonStyle, s.buttonSize, s.buttonOpacity, s.buttonRevision)
+                .toLowerCase(Locale.ROOT);
+        return new Engine.ControlsFile(name + ".json", new Controls(s.buttons, s.buttonStyle, s.buttonSize, s.buttonOpacity).json());
     }
 
     private boolean sessionRunning() {
