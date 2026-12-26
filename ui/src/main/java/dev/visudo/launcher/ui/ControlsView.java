@@ -22,7 +22,7 @@ import java.util.function.IntConsumer;
 final class ControlsView extends View {
     /** The text font has no arrows. */
     private static final Map<String, String> ARROWS = Map.of("▲", Icons.UP, "▼", Icons.DOWNWARD, "◄", Icons.BACK, "►", Icons.FORWARD,
-            "◤", Icons.UP_LEFT, "◥", Icons.UP_RIGHT);
+            "◤", Icons.UP_LEFT, "◥", Icons.UP_RIGHT, "◆", Icons.DIAMOND, "♤", Icons.SPADE);
 
     private Texture picture;
 
@@ -54,6 +54,10 @@ final class ControlsView extends View {
         for (Controls.Layout l : Controls.Layout.values()) {
             TextButton b = app.button(l.title(), l == s.buttons ? t.primary : t.line, () -> {
                 s.buttons = l;
+                if (l == Controls.Layout.MQAH) {
+                    // It was drawn in red; any other look can be picked afterwards.
+                    s.buttonStyle = Controls.Style.RED;
+                }
                 changed();
             });
             choices.add(b).growX().height(38).padBottom(5).padRight(10).row();
@@ -65,20 +69,22 @@ final class ControlsView extends View {
         Table right = new Table();
         right.top();
         float width = Math.min(1000, app.width() - 48) - 32 - 224;
-        float dpHeight = phone() ? Gdx.graphics.getHeight() / Gdx.graphics.getDensity() : 384;
+        float dpHeight = dpHeight();
         float dpWidth = dpHeight * Gdx.graphics.getWidth() / Gdx.graphics.getHeight();
-        int most = Controls.maxSize(dpWidth, dpHeight);
-        s.buttonSize = Math.min(s.buttonSize, most);
+        int most = most(s);
         float height = Math.min(width * dpHeight / dpWidth, app.height() - 226);
         right.add(preview(s, dpWidth, dpHeight, height * dpWidth / dpHeight, height)).size(height * dpWidth / dpHeight, height).padBottom(6).row();
         right.add(app.wrapped(s.buttons.text(), t.small, Theme.MUTED)).growX().padBottom(8).row();
 
         Table styles = new Table();
         for (Controls.Style style : Controls.Style.values()) {
-            styles.add(app.button(style.title(), style == s.buttonStyle ? t.primary : t.line, () -> {
+            TextButton.TextButtonStyle look = new TextButton.TextButtonStyle(style == s.buttonStyle ? t.primary : t.line);
+            // Seven of them have to fit next to each other on short phones too.
+            look.font = t.small;
+            styles.add(app.button(style.title(), look, () -> {
                 s.buttonStyle = style;
                 changed();
-            })).height(36).growX().uniformX().padRight(5);
+            })).height(36).growX().uniformX().minWidth(0).padRight(5);
         }
         right.add(styles).growX().padBottom(8).row();
         Table sliders = new Table();
@@ -93,7 +99,18 @@ final class ControlsView extends View {
         return Gdx.app.getType() == Application.ApplicationType.Android;
     }
 
+    private static float dpHeight() {
+        return phone() ? Gdx.graphics.getHeight() / Gdx.graphics.getDensity() : 400;
+    }
+
+    private static int most(Settings s) {
+        float dp = dpHeight();
+        return Controls.maxSize(s.buttons, dp * Gdx.graphics.getWidth() / Gdx.graphics.getHeight(), dp);
+    }
+
     private void changed() {
+        Settings s = app.launcher.settings();
+        s.buttonSize = Math.min(s.buttonSize, most(s));
         Dialogs.save(app);
         app.rebuild();
     }
@@ -134,7 +151,9 @@ final class ControlsView extends View {
         group.addActor(image);
         for (Controls.Item i : items) {
             Table text = new Table();
-            String[] parts = i.label().split(" ");
+            boolean drawn = ARROWS.keySet().stream().anyMatch(i.label()::contains);
+            // Two words only stand below each other where there is room for it.
+            String[] parts = drawn || i.height() > 46 ? i.label().split(" ") : new String[] {i.label()};
             for (String part : parts) {
                 if (ARROWS.containsKey(part)) {
                     Image sign = app.sign(ARROWS.get(part), app.theme().icon, Theme.TEXT);

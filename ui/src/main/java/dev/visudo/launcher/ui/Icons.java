@@ -31,9 +31,12 @@ final class Icons {
     static final String BEAUTY = "\ue412";
     static final String FRIENDS = "\ue1a4";
     static final String COPY = "\ue09e";
+    static final String DIAMOND = "\ue2d2";
+    static final String SPADE = "\ue499";
+    static final String FAR = "\ue0e8";
     static final String ALL = PLAY + WORLD + SERVER + MODS + SETTINGS + USER + LEAVE + BACK + PLUS + DOWN
             + UP + DOWNWARD + FORWARD + UP_LEFT + UP_RIGHT + SHIELD + SHIRT + OFFLINE + BUTTONS + RESET
-            + ENTER + YES + NO + LAN + FAST + COMFORT + BEAUTY + FRIENDS + COPY;
+            + ENTER + YES + NO + LAN + FAST + COMFORT + BEAUTY + FRIENDS + COPY + DIAMOND + SPADE + FAR;
 
     private Icons() {
     }

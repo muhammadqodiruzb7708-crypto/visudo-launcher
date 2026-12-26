@@ -103,7 +103,7 @@ final class AccountView extends View {
             return;
         }
         row.add(app.button(demo ? "Demoni ochish" : "O'ynash", t.normal,
-                () -> Dialogs.start(app, p -> app.launcher.play(app.launcher.playVersion(), p)))).size(150, 42).left();
+                () -> FlightView.start(app, new Space.Planet("Demo World", 7, Space.Kind.EARTH), null, p -> app.launcher.play(app.launcher.playVersion(), p)))).size(150, 42).left();
     }
 
     private Table card(Table list, String sign, String title, String text) {

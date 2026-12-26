@@ -13,6 +13,7 @@ import dev.visudo.launcher.core.Graphics;
 import dev.visudo.launcher.core.Pack;
 import dev.visudo.launcher.core.Renderer;
 import dev.visudo.launcher.core.Settings;
+import dev.visudo.launcher.core.Share;
 import dev.visudo.launcher.core.Visudo;
 import java.util.List;
 import java.util.Locale;
@@ -50,6 +51,17 @@ final class SettingsView extends View {
             app.rebuild();
         })).width(130).height(40).left().expandX();
 
+        Table share = card(list, "LAN'ga ochilgan olamni kim ko'radi", s.share.text()
+                + (app.launcher.visudo().online() ? "" : " Visudo serveri hali ochilmagan, hozircha faqat bir Wi-Fi'dagilar ko'radi."));
+        for (Share one : Share.values()) {
+            share.add(app.button(one.title(), one == s.share ? t.primary : t.line, () -> {
+                s.share = one;
+                Dialogs.save(app);
+                app.rebuild();
+            })).height(40).left().padRight(6);
+        }
+        share.add().growX();
+
         Table skins = card(list, "Visudo skini o'yinda", "O'yinga CustomSkinLoader modi qo'yiladi; modsiz versiyaga Fabric ham qo'shiladi.");
         skins.add(toggle(s.skins, () -> {
             s.skins = !s.skins;
@@ -85,6 +97,14 @@ final class SettingsView extends View {
             })).height(40).left().padRight(6);
         }
         looks.add().growX();
+
+        Table flight = card(list, "Olamga kirish animatsiyasi", "Kamera osmondan tushib, atrofingizda aylanadi va ko'zingizga kiradi. Yursangiz, darrov to'xtaydi. "
+                + "Fabric yoki Quilt bor versiyalarda ishlaydi.");
+        flight.add(toggle(s.flight, () -> {
+            s.flight = !s.flight;
+            Dialogs.save(app);
+            app.rebuild();
+        })).width(130).height(40).left().expandX();
 
         if (touch) {
             Table sharp = card(list, "Tasvir aniqligi", "O'yin sekin ishlasa, kamaytiring: FPS ga eng ko'p shu ta'sir qiladi.");

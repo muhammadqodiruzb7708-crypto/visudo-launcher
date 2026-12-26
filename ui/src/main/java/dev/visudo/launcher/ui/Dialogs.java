@@ -121,14 +121,6 @@ final class Dialogs {
         });
     }
 
-    static void start(LauncherApp app, Work<GameSession> work) {
-        if (app.launcher.accounts().current() == null && !BuildInfo.DEMO) {
-            app.open(new AccountView(app));
-            return;
-        }
-        busy(app, "O'yin tayyorlanmoqda", work, app::started);
-    }
-
     /**
      * A list of versions with a search field.
      *
