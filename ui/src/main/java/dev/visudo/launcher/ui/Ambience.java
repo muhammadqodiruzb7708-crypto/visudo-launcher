@@ -192,6 +192,8 @@ final class Ambience {
     private float clock;
     private boolean tock;
     private float pop;
+    /** A storm on its way out: 1 when the blast starts, fading to calm. */
+    private float surge;
     private float groan = 30;
     private float groanPhase;
     private final Filter[] low = {new Filter(), new Filter()};
@@ -208,7 +210,7 @@ final class Ambience {
     private float[] dry = new float[0];
     private float[] wet = new float[0];
 
-    /** Patrick's own voice, once it is known, and where it is played at the moment. */
+    /** The animal's voice, once it is known, and where it is played at the moment. */
     private volatile float[] voice;
     private int voiceAt = Integer.MAX_VALUE;
 
@@ -272,9 +274,10 @@ final class Ambience {
         });
     }
 
-    /** Something heavy fell into the hole: a deep blow, and the pipes answer. */
+    /** Something heavy fell into the hole: a deep blow, a storm rolls over the field, and the pipes answer. */
     void hole() {
         wish(() -> {
+            surge = 1;
             strike(Tool.BOOM, 40, 0.75f, 0.6f, 0);
             strike(Tool.BOOM, 52, 0.40f, 0.6f, 0.02f);
             for (int i = 1; i < 5; i++) {
@@ -638,8 +641,11 @@ final class Ambience {
     private void weather(int frames) {
         double gusts = 0.5 + 0.28 * Math.sin(time * 0.37) + 0.17 * Math.sin(time * 0.83 + 1.3) + 0.12 * Math.sin(time * 0.191 + 4);
         float gust = (float) Math.max(0, Math.min(1, gusts));
-        float air = mix[WIND] * (0.28f + 0.62f * gust * gust);
-        float hurry = Math.max(dive, place == Place.FLIGHT ? 0.35f + 0.5f * push : 0);
+        surge = Math.max(0, surge - frames / (float) RATE * 0.42f);
+        // The storm is loud over the field but silent in space, where there is no wind to begin with.
+        float storm = surge * surge * mix[WIND];
+        float air = mix[WIND] * (0.28f + 0.62f * gust * gust) + storm * 1.6f;
+        float hurry = Math.max(Math.max(dive, place == Place.FLIGHT ? 0.35f + 0.5f * push : 0), storm * 0.7f);
         for (int c = 0; c < 2; c++) {
             float side = c == 0 ? 0.94f : 1.06f;
             low[c].tune((330 + 520 * gust) * side, 0.85f);
