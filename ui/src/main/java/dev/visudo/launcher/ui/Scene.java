@@ -356,10 +356,10 @@ final class Scene implements Glass.Backdrop, Disposable {
         }
     }
 
-    /** Somebody tapped the picture at this point (-1..1). */
-    void tap(float x, float y) {
+    /** Somebody tapped the picture at this point (-1..1). True when it was Patrick. */
+    boolean tap(float x, float y) {
         if (!shot.figure()) {
-            return;
+            return false;
         }
         if (hit(x, y, RABBIT_X, Avatar.SEAT, Avatar.SEAT + patrick.top(), 0.42f)) {
             patrick.hop();
@@ -369,9 +369,11 @@ final class Scene implements Glass.Backdrop, Disposable {
                     heartAge[i] = -0.12f * i;
                 }
             }
+            return true;
         } else if (hit(x, y, PLAYER_X, 0, avatar.top(), 0.27f)) {
             avatar.wave();
         }
+        return false;
     }
 
     private boolean hit(float x, float y, float at, float low, float high, float wide) {

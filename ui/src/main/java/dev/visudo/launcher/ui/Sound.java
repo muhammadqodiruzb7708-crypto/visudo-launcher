@@ -2,8 +2,12 @@ package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.AudioDevice;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Base64;
 
-/** Plays {@link Ambience} on a thread of its own. The speaker is only kept open while there is something to hear. */
+/** Patrick's voice, and {@link Ambience} on a thread of its own. The speaker is only kept open while there is something to hear. */
 final class Sound {
     private static final int FRAMES = 1024;
     private static final float IN_SECONDS = 2.5f;
@@ -12,15 +16,41 @@ final class Sound {
     private static final long ASK_AGAIN_MS = 3000;
 
     private final Platform platform;
+    private static final String VOICE = "visudo/patrick.mp3.base64";
+
+    /** Null where there is nothing to play it with. */
+    private final com.badlogic.gdx.audio.Sound voice;
     private final Ambience ambience = new Ambience(System.nanoTime());
     private float wanted;
     private boolean over;
 
-    Sound(Platform platform) {
+    /** @param folder a place for the voice: phones only play such sounds from a real file */
+    Sound(Platform platform, Path folder) {
         this.platform = platform;
+        this.voice = voice(folder);
         Thread t = new Thread(this::play, "sound");
         t.setDaemon(true);
         t.start();
+    }
+
+    private static com.badlogic.gdx.audio.Sound voice(Path folder) {
+        try {
+            Path file = folder.resolve("patrick.mp3");
+            Files.createDirectories(folder);
+            Files.write(file, Base64.getMimeDecoder().decode(Gdx.files.classpath(VOICE).readBytes()));
+            return Gdx.audio.newSound(Gdx.files.absolute(file.toString()));
+        } catch (IOException | RuntimeException e) {
+            Gdx.app.error("visudo", "voice", e);
+            return null;
+        }
+    }
+
+    /** Patrick was tapped. */
+    void squeak(float loud) {
+        if (voice != null && loud > 0) {
+            voice.stop();
+            voice.play(Math.min(1, loud * 1.4f));
+        }
     }
 
     void mood(boolean space, float dive) {
@@ -36,6 +66,9 @@ final class Sound {
     }
 
     synchronized void dispose() {
+        if (voice != null) {
+            voice.dispose();
+        }
         over = true;
         notifyAll();
     }

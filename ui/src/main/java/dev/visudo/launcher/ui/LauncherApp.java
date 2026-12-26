@@ -27,9 +27,11 @@ import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import dev.visudo.launcher.core.Account;
+import dev.visudo.launcher.core.Accounts;
 import dev.visudo.launcher.core.GameSession;
 import dev.visudo.launcher.core.Http;
 import dev.visudo.launcher.core.Launcher;
+import dev.visudo.launcher.core.Rooms;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -73,6 +75,8 @@ public final class LauncherApp extends ApplicationAdapter {
     private boolean awake = true;
     /** What a friend has sent, until there is a moment to show it. */
     private volatile String gift;
+    /** Also at the start: the last time may have ended in the middle. */
+    private boolean roomsDue = true;
 
     /** @param fixedHour hour of the day the scene stays at, or a negative number to follow the clock */
     public LauncherApp(Launcher launcher, Platform platform, float fixedHour) {
@@ -103,8 +107,8 @@ public final class LauncherApp extends ApplicationAdapter {
                 if (overlay == null && event.getTarget() == stage.getRoot()) {
                     float px = x / stage.getWidth() * 2 - 1;
                     float py = y / stage.getHeight() * 2 - 1;
-                    if (!through) {
-                        scene.tap(px, py);
+                    if (!through && scene.tap(px, py)) {
+                        sound.squeak(launcher.settings().sound / 100f);
                     }
                     view.tapped(px, py);
                 }
@@ -116,7 +120,7 @@ public final class LauncherApp extends ApplicationAdapter {
         });
         Gdx.input.setInputProcessor(stage);
         Gdx.input.setCatchKey(Input.Keys.BACK, true);
-        sound = new Sound(platform);
+        sound = new Sound(platform, launcher.root());
         view = new HomeView(this);
         wearSkin();
     }
@@ -471,12 +475,39 @@ public final class LauncherApp extends ApplicationAdapter {
 
     private void unwrap() {
         String text = gift;
-        if (text != null && overlay == null && !(view instanceof FlightView)) {
+        if (Accounts.isAnswer(text)) {
+            gift = null;
+            Dialogs.signedIn(this, () -> launcher.accounts().returned(text));
+        } else if (Rooms.isIn(text) && overlay == null && !(view instanceof FlightView)) {
+            gift = null;
+            RoomsView rooms = new RoomsView(this);
+            open(rooms);
+            rooms.take(text);
+        } else if (text != null && overlay == null && !(view instanceof FlightView)) {
             gift = null;
             ContentView mods = new ContentView(this);
             open(mods);
             mods.take(text);
         }
+    }
+
+    /** The world of a room that was played here goes back to the others, as soon as nothing else is on the screen. */
+    private void tidyRooms() {
+        if (!roomsDue || overlay != null || view instanceof FlightView) {
+            return;
+        }
+        roomsDue = false;
+        jobs.run(launcher::roomsWait, wait -> {
+            if (wait) {
+                Dialogs.busy(this, "Xona saqlanmoqda", p -> {
+                    launcher.saveRooms(p);
+                    return null;
+                }, x -> {
+                    String notice = launcher.takeNotice();
+                    say(notice != null ? notice : "Xona saqlandi. Do'stlaringiz davom ettira oladi.", notice != null ? Theme.GOLD : Theme.GOOD);
+                });
+            }
+        }, message -> { });
     }
 
     // --- games ---
@@ -503,6 +534,7 @@ public final class LauncherApp extends ApplicationAdapter {
             GameSession g = it.next();
             if (!g.running()) {
                 it.remove();
+                roomsDue = true;
                 platform.front();
                 if (g.problem() != null) {
                     Dialogs.crashed(this, g);
@@ -625,6 +657,7 @@ public final class LauncherApp extends ApplicationAdapter {
         glass.behind(through ? space : scene, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         watchGames(dt);
         unwrap();
+        tidyRooms();
         sing();
         view.frame(dt);
         travel(dt);
