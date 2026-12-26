@@ -17,6 +17,7 @@ public final class Controls {
 
     /** Where the buttons are. */
     public enum Layout {
+        MQAH("Visudo MQAH", "Hamma narsa qo'l ostida: yirik qo'yish va buzish tepada, 1-9 raqamlari, F tugmalari, xarita va chunk ko'rish."),
         JOYSTICK("Joystik", "Chapda joystik, o'ngda urish, qo'yish va sakrash."),
         CLASSIC("Klassik", "Eski telefon Minecraft'idagi kabi strelkalar, o'rtasida egilish."),
         BEDROCK("Bedrock uslubi", "Urish tugmasi yo'q: ekranga bosish qo'yadi, bosib turish sindiradi."),
@@ -49,7 +50,8 @@ public final class Controls {
         COLOR("Rangli", 0x8C000000, 0xB0FFFFFF, 1, 45, true),
         NEON("Neon", 0x2E000000, 0xFF000000, 2, 60, true),
         PIXEL("Piksel", 0xA0707070, 0xFF202020, 2, 0, false),
-        OUTLINE("Kontur", 0x0AFFFFFF, 0x99FFFFFF, 1.5f, 100, false);
+        OUTLINE("Kontur", 0x0AFFFFFF, 0x99FFFFFF, 1.5f, 100, false),
+        RED("Qizil", 0x10000000, 0xFFF01818, 1, 38, false);
 
         private final String title;
         private final int fill;
@@ -116,6 +118,8 @@ public final class Controls {
         boolean round;
         boolean inGame = true;
         boolean inMenu;
+        /** The distances are parts of the screen (0..1) and lead to the button's upper left corner. */
+        boolean parts;
 
         Button(String label, Role role, int... keys) {
             this.label = label;
@@ -132,6 +136,12 @@ public final class Controls {
             this.width = width;
             this.height = height;
             return this;
+        }
+
+        /** A place on a picture of the whole screen, {@link #MQAH_WIDTH} by {@link #MQAH_HEIGHT}. */
+        Button on(float x, float y, float width, float height) {
+            parts = true;
+            return at(Side.START, x / MQAH_WIDTH, Side.START, y / MQAH_HEIGHT, width / MQAH_DENSITY, height / MQAH_DENSITY);
         }
 
         Button left(float x, float bottom, float size) {
@@ -183,6 +193,7 @@ public final class Controls {
     private static final int SPACE = 32;
     private static final int SHIFT = 340;
     private static final int CTRL = 341;
+    private static final int F3 = 292;
     private static final int ESCAPE = 256;
     private static final int KEYBOARD = -1;
     private static final int ATTACK = -3;
@@ -192,6 +203,11 @@ public final class Controls {
     private static final int SCROLL_UP = -7;
     private static final int SCROLL_DOWN = -8;
     private static final int MENU = -9;
+
+    /** The owner's own layout was drawn on a phone with this many pixels, three of them to one dp. */
+    private static final float MQAH_WIDTH = 2576;
+    private static final float MQAH_HEIGHT = 1201;
+    private static final float MQAH_DENSITY = 3;
 
     private static final float TOP = 6;
     private static final float BAR_WIDTH = 64;
@@ -206,6 +222,8 @@ public final class Controls {
     private final List<Button> more = new ArrayList<>();
     private Button joystick;
     private Button drawer;
+    /** The drawer opens towards the ground and not to the left. */
+    private boolean downwards;
 
     /**
      * @param size percent of the usual size
@@ -215,8 +233,13 @@ public final class Controls {
         this.style = style;
         this.scale = size / 100f;
         this.opacity = Math.max(MIN_OPACITY, Math.min(100, opacity)) / 100f;
+        if (layout == Layout.MQAH) {
+            mqah();
+            return;
+        }
         bars();
         switch (layout) {
+            case MQAH -> { }
             case JOYSTICK, LEFT_HANDED -> joystickLayout();
             case CLASSIC -> {
                 arrows();
@@ -242,8 +265,13 @@ public final class Controls {
         }
     }
 
-    /** The largest size (percent) at which no layout runs into itself on a screen of this size in dp. */
-    public static int maxSize(float width, float height) {
+    /** The largest size (percent) at which this layout does not run into itself on a screen of this size in dp. */
+    public static int maxSize(Layout layout, float width, float height) {
+        if (layout == Layout.MQAH) {
+            // Its buttons stand shoulder to shoulder, so it can only be as large as it was drawn.
+            float fits = Math.min(width / (MQAH_WIDTH / MQAH_DENSITY), height / (MQAH_HEIGHT / MQAH_DENSITY));
+            return Math.max(MIN_SIZE, Math.min(140, (int) (fits * 20) * 5));
+        }
         return Math.max(MIN_SIZE, Math.min(140, (int) (Math.min(width / 640, height / 300) * 20) * 5));
     }
 
@@ -261,7 +289,7 @@ public final class Controls {
         more.add(new Button("Ko'rinish", Role.OTHER, 294));
         more.add(new Button("Odamlar", Role.OTHER, 258).toggle());
         more.add(new Button("Sichqon", Role.OTHER, MOUSE));
-        more.add(new Button("F3", Role.OTHER, 292));
+        more.add(new Button("F3", Role.OTHER, F3));
         more.add(new Button("F1", Role.OTHER, 290));
         // In the game's own menus a tap is the click itself, so only a few keys are needed there.
         buttons.add(new Button("Klavish", Role.OTHER, KEYBOARD)
@@ -338,6 +366,55 @@ public final class Controls {
         buttons.add(new Button("▼", Role.MOVE, S).left(x + step, y, cell).swipe());
     }
 
+    /** Visudo MQAH: the layout the owner plays with, button by button. */
+    private void mqah() {
+        buttons.add(new Button("Esc", Role.OTHER, ESCAPE).on(12, 8, 205, 204).alsoInMenu());
+        buttons.add(new Button("F5", Role.OTHER, 294).on(1, 248, 126, 126));
+        buttons.add(new Button("F3", Role.OTHER, F3).on(129, 248, 126, 126));
+        buttons.add(new Button("F3+F4", Role.OTHER, F3, 293).on(265, 270, 217, 126));
+        buttons.add(new Button("Qo'yish", Role.USE, USE).on(236, 1, 254, 254).aim());
+        buttons.add(new Button("Buzish", Role.ATTACK, ATTACK).on(505, 1, 384, 384).aim());
+        buttons.add(new Button("Proyeksiya", Role.OTHER, 77).on(911, 1, 216, 126));
+        buttons.add(new Button("Chunk ko'rish", Role.OTHER, F3, 71).on(1129, 1, 216, 126));
+        buttons.add(new Button("Mini xarita", Role.OTHER, 90).on(1432, 1, 216, 126));
+        buttons.add(new Button("Klaviatura", Role.OTHER, KEYBOARD).on(911, 131, 216, 126).alsoInMenu());
+        buttons.add(new Button("5", Role.OTHER, 53).on(1134, 131, 126, 126));
+        buttons.add(new Button("6", Role.OTHER, 54).on(1262, 131, 126, 126));
+        buttons.add(new Button("7", Role.OTHER, 55).on(1390, 131, 126, 126));
+        buttons.add(new Button("8", Role.OTHER, 56).on(1521, 131, 126, 126));
+        buttons.add(new Button("Qo'yish", Role.USE, USE).on(1657, 1, 254, 254).aim());
+        buttons.add(new Button("O'tirish", Role.MOVE, SHIFT).on(1928, 1, 489, 401).toggle());
+        buttons.add(new Button("T", Role.OTHER, 84).on(911, 261, 216, 126));
+        buttons.add(new Button("Q", Role.OTHER, 81).on(1132, 261, 126, 126));
+        buttons.add(new Button("9", Role.OTHER, 57).on(1558, 268, 126, 126));
+        buttons.add(new Button("R", Role.OTHER, 82).on(1689, 279, 216, 126));
+        buttons.add(new Button("♤", Role.OTHER, SCROLL_UP).on(2035, 439, 126, 126));
+        buttons.add(new Button("F", Role.OTHER, 70).on(2179, 439, 126, 126));
+        buttons.add(new Button("Visudo", Role.OTHER, MENU).on(2320, 441, 254, 254));
+        buttons.add(new Button("¥", Role.OTHER, SCROLL_DOWN).on(2035, 578, 126, 126));
+        buttons.add(new Button("C", Role.OTHER, 67).on(2179, 592, 126, 126));
+        buttons.add(new Button("3", Role.OTHER, 51).on(1649, 733, 126, 126));
+        buttons.add(new Button("4", Role.OTHER, 52).on(1788, 726, 126, 126));
+        buttons.add(new Button("E", Role.OTHER, 69).on(1932, 720, 126, 126).alsoInMenu());
+        buttons.add(new Button("Sakrash", Role.JUMP, SPACE).on(2072, 726, 254, 254).aim());
+        buttons.add(new Button("1", Role.OTHER, 49).on(1589, 865, 126, 126));
+        buttons.add(new Button("2", Role.OTHER, 50).on(1717, 865, 126, 126));
+        buttons.add(new Button("Ctrl", Role.MOVE, CTRL).on(1846, 865, 216, 126).toggle());
+        buttons.add(new Button("Tab", Role.OTHER, 258).on(2023, 996, 204, 204));
+        buttons.add(new Button("▲", Role.MOVE, W).on(268, 521, 186, 186).swipe());
+        buttons.add(new Button("◄", Role.MOVE, A).on(50, 740, 186, 186).swipe());
+        buttons.add(new Button("◆", Role.MOVE, SHIFT).on(268, 740, 186, 186).toggle());
+        buttons.add(new Button("►", Role.MOVE, D).on(487, 740, 186, 186).swipe());
+        buttons.add(new Button("▼", Role.MOVE, S).on(268, 959, 186, 186).swipe());
+        drawer = new Button("V", Role.OTHER).on(1411, 261, 126, 126).round().alsoInMenu();
+        downwards = true;
+        more.add(new Button("Sozlash", Role.OTHER, MENU));
+        more.add(new Button("Sichqon", Role.OTHER, MOUSE));
+        more.add(new Button("F1", Role.OTHER, 290));
+        more.add(new Button("Tanlash", Role.OTHER, PICK));
+        more.add(new Button("O'ng", Role.USE, USE));
+    }
+
     private void pvp() {
         joystick(24, 18, 124);
         buttons.add(attack().left(24, 150, 60));
@@ -392,7 +469,8 @@ public final class Controls {
         List<Item> out = new ArrayList<>();
         Item d = item(drawer, width, height, false);
         for (int i = 0; i < more.size(); i++) {
-            out.add(new Item(more.get(i).label, false, d.x - (d.width + DRAWER_GAP) * (i + 1), d.y, d.width, d.height,
+            float along = (downwards ? d.height + DRAWER_GAP : -d.width - DRAWER_GAP) * (i + 1);
+            out.add(new Item(more.get(i).label, false, downwards ? d.x : d.x + along, downwards ? d.y + along : d.y, d.width, d.height,
                     d.radius, d.fill, d.stroke, d.strokeWidth));
         }
         return out;
@@ -401,8 +479,8 @@ public final class Controls {
     private Item item(Button b, float screenWidth, float screenHeight, boolean stick) {
         float w = b.width * scale;
         float h = b.height * scale;
-        float x = b.side == Side.START ? b.x * scale : screenWidth - b.x * scale - w;
-        float y = b.level == Side.START ? b.y * scale : screenHeight - b.y * scale - h;
+        float x = b.parts ? b.x * screenWidth : b.side == Side.START ? b.x * scale : screenWidth - b.x * scale - w;
+        float y = b.parts ? b.y * screenHeight : b.level == Side.START ? b.y * scale : screenHeight - b.y * scale - h;
         return new Item(b.label, stick, x, y, w, h, Math.min(w, h) / 2 * radius(b) / 100,
                 fade(style.fill(b.role)), fade(style.stroke(b.role)), style.strokeWidth);
     }
@@ -426,11 +504,12 @@ public final class Controls {
         JsonArray children = new JsonArray();
         for (Button b : more) {
             b.inMenu = true;
+            b.parts = drawer.parts;
             children.add(json(b.at(drawer.side, drawer.x, drawer.level, drawer.y, drawer.width, drawer.height)));
         }
         JsonObject d = new JsonObject();
         d.add("buttonProperties", children);
-        d.addProperty("orientation", "LEFT");
+        d.addProperty("orientation", downwards ? "DOWN" : "LEFT");
         d.add("properties", json(drawer));
         JsonArray drawers = new JsonArray();
         drawers.add(d);
@@ -455,8 +534,8 @@ public final class Controls {
             keys.add(i < b.keys.length ? b.keys[i] : 0);
         }
         o.add("keycodes", keys);
-        o.addProperty("dynamicX", place(b.side, b.x, "width"));
-        o.addProperty("dynamicY", place(b.level, b.y, "height"));
+        o.addProperty("dynamicX", b.parts ? part(b.x, "width") : place(b.side, b.x, "width"));
+        o.addProperty("dynamicY", b.parts ? part(b.y, "height") : place(b.level, b.y, "height"));
         o.addProperty("width", b.width * scale);
         o.addProperty("height", b.height * scale);
         o.addProperty("isToggle", b.toggle);
@@ -470,6 +549,10 @@ public final class Controls {
         o.addProperty("strokeWidth", style.strokeWidth);
         o.addProperty("cornerRadius", radius(b));
         return o;
+    }
+
+    private static String part(float share, String length) {
+        return String.format(Locale.ROOT, "${screen_%s} * %.5f", length, share);
     }
 
     /** The engine works these formulas out on the phone; px() turns dp into its pixels. */

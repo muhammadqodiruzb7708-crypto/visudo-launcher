@@ -12,6 +12,16 @@ public interface GameSession {
 
     boolean running();
 
+    /** How far the game has come on its way into the world; null where it opens over the launcher and shows that itself. */
+    default Arrival arrival() {
+        return null;
+    }
+
+    /** False for a game that stops at its own menu instead of going on into a world or a server. */
+    default boolean direct() {
+        return true;
+    }
+
     void stop();
 
     /** Null while running and after a normal end; otherwise advice for the player. */

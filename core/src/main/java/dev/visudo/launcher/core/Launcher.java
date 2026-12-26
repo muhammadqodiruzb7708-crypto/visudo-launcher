@@ -38,6 +38,7 @@ public final class Launcher {
     private Versions versions;
     private Protocols protocols;
     private volatile String notice;
+    private volatile String code;
 
     public Launcher() {
         this(Os.CURRENT.defaultRoot(), Os.CURRENT.officialMinecraft(), Os.CURRENT, null);
@@ -159,7 +160,7 @@ public final class Launcher {
             prepare(instance, progress);
             folder = Worlds.copyInto(world, instance, progress);
         }
-        return start(instance, account, LaunchPlan.Target.world(folder), progress);
+        return start(instance, account, LaunchPlan.Target.world(folder, world.name()), progress);
     }
 
     /** The one world the official demo plays; test builds open it without an account. */
@@ -180,7 +181,7 @@ public final class Launcher {
         progress.stage("Olam tayyorlanmoqda");
         String folder = NewWorld.folder(instance.saves(), world.name());
         world.write(instance.saves().resolve(folder), version, ready.jar(), NewWorld.split(versions(), version));
-        return start(instance, account, LaunchPlan.Target.world(folder), progress);
+        return start(instance, account, LaunchPlan.Target.world(folder, world.name()), progress);
     }
 
     /** What the player did last: a world or a server. Null when there was nothing yet. */
@@ -238,7 +239,7 @@ public final class Launcher {
                 throw new LauncherException("Server versiyasi aniqlanmadi. Uni ro'yxatda qo'lda tanlang.");
             }
         }
-        GameSession session = start(instances.get(version), account, LaunchPlan.Target.server(server.address()), progress);
+        GameSession session = start(instances.get(version), account, LaunchPlan.Target.server(server.address(), server.name()), progress);
         settings.lastServer = server.address();
         settings.lastServerTime = System.currentTimeMillis();
         saveSettings();
@@ -248,6 +249,55 @@ public final class Launcher {
     /** Starts listening for worlds that friends in the same network have opened. Close it when nobody looks any more. */
     public LanGames lanGames() throws IOException {
         return new LanGames();
+    }
+
+    /** Joins the world of a player far away, through our server, with the version it runs in. */
+    public GameSession joinWorld(Visudo.World world, Progress progress) throws IOException, LauncherException {
+        Account account = accounts.ready();
+        if (versions().find(world.version()) == null) {
+            throw new LauncherException("Bu olamning versiyasi noma'lum: " + world.version());
+        }
+        Tunnel.Plan plan = visudo.plan(null, world.version(), Share.OFF, world.id());
+        return start(instances.get(world.version()), account, LaunchPlan.Target.server("127.0.0.1:" + plan.port(), world.name()), plan, progress);
+    }
+
+    /** The code of the player's world, once, right after it was opened to friends; or null. */
+    public String takeCode() {
+        String c = code;
+        code = null;
+        return c;
+    }
+
+    /** Opens the door to a friend's world, or waits for the player to open their own to LAN. Ends with the game. */
+    private void connect(GameSession session, Tunnel.Plan plan) throws IOException {
+        Tunnel tunnel = new Tunnel(plan, c -> code = c);
+        Thread t = new Thread(() -> {
+            try (tunnel) {
+                while (session.running()) {
+                    if (session.arrival() != null && session.arrival().port() > 0) {
+                        tunnel.open(session.arrival().port());
+                    }
+                    Thread.sleep(500);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "friends");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Null when the player's world stays in the house. A tunnel that does not work is no reason not to play. */
+    private Tunnel.Plan ownWorld(LaunchPlan.Target target, Account account, String version) {
+        if (target.world() == null || account == null || settings.share == Share.OFF || !visudo.online() || visudo.current() == null) {
+            return null;
+        }
+        try {
+            return visudo.plan(target.title(), version, settings.share, null);
+        } catch (IOException | LauncherException e) {
+            notice = "Olamingizni uzoqdagi do'stlar ko'rmaydi: " + e.getMessage();
+            return null;
+        }
     }
 
     // --- plain start ---
@@ -268,7 +318,7 @@ public final class Launcher {
         if (!Files.isRegularFile(dir.resolve("level.dat"))) {
             NewWorld.DEMO.write(dir, version, prepare(instance, progress).jar(), NewWorld.split(versions(), version));
         }
-        return start(instance, null, LaunchPlan.Target.world(NewWorld.DEMO_FOLDER), progress);
+        return start(instance, null, LaunchPlan.Target.world(NewWorld.DEMO_FOLDER, "Demo World"), progress);
     }
 
     private Installer.Installed prepare(Instances.Instance instance, Progress progress) throws IOException, LauncherException {
@@ -280,6 +330,12 @@ public final class Launcher {
     }
 
     private GameSession start(Instances.Instance instance, Account account, LaunchPlan.Target target, Progress progress)
+            throws IOException, LauncherException {
+        return start(instance, account, target, null, progress);
+    }
+
+    /** @param friend the way to a friend's world, or null */
+    private GameSession start(Instances.Instance instance, Account account, LaunchPlan.Target target, Tunnel.Plan friend, Progress progress)
             throws IOException, LauncherException {
         if (engine != null && sessionRunning()) {
             throw new LauncherException("Avval ochiq turgan o'yindan chiqing.");
@@ -294,6 +350,12 @@ public final class Launcher {
         settings.graphics.apply(instance.dir());
         instance = quickened(instance, account, progress);
         instance = dressed(instance, account, account == null ? guest : account.name(), progress);
+        boolean flight = settings.flight && target != LaunchPlan.Target.MENU && versions().compare(instance.game(), EntryMod.SINCE) >= 0;
+        try {
+            EntryMod.put(instance, flight);
+        } catch (IOException e) {
+            notice = "Kirish animatsiyasi qo'yilmadi: " + e.getMessage();
+        }
         Installer.Installed ready = prepare(instance, progress);
         if (account == null && instance.loader() != Loader.NONE && ready.json().has("minecraftArguments")) {
             // Old mod loaders drop the "demo" argument and would open the full game without an account.
@@ -301,17 +363,24 @@ public final class Launcher {
         }
         progress.check();
         progress.stage("Minecraft " + instance.game() + " ochilmoqda");
+        progress.starting();
+        Tunnel.Plan tunnel = friend != null ? friend : ownWorld(target, account, instance.game());
         GameSession session;
-        boolean endsWithWorld = target.world() != null && LaunchPlan.quickPlay(ready.json());
+        boolean direct = target != LaunchPlan.Target.MENU && (target.server() != null || LaunchPlan.quickPlay(ready.json()));
+        boolean endsWithWorld = target.world() != null && direct;
         if (engine == null) {
             List<String> command = LaunchPlan.command(ready, account, guest, target, instance.dir(), settings.effectiveMemory(), os);
-            session = ProcessSession.start(instance.game(), command, instance.dir(),
+            session = ProcessSession.start(instance.game(), command, instance.dir(), direct,
                     endsWithWorld ? instance.saves().resolve(target.world()) : null);
+            if (tunnel != null) {
+                connect(session, tunnel);
+            }
         } else {
             List<String> arguments = LaunchPlan.arguments(ready, account, guest, target, instance.dir(), os);
             session = engine.start(new Engine.Start(instance.game(), ready.json().toString(), ready.jar(), ready.logConfig(),
                     instance.dir(), Installer.javaVersion(ready.json()), settings.memoryMb,
-                    renderer(instance.game()), endsWithWorld, settings.resolution, controls(), arguments));
+                    renderer(instance.game()), endsWithWorld, settings.resolution, controls(),
+                    direct ? target.title() : null, tunnel, arguments));
         }
         synchronized (sessions) {
             sessions.add(session);
