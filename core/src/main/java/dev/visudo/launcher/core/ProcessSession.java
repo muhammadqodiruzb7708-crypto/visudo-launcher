@@ -16,6 +16,7 @@ final class ProcessSession implements GameSession {
     private final boolean direct;
     private final Arrival arrival = new Arrival();
     private volatile boolean stopped;
+    private volatile boolean leaving;
 
     private ProcessSession(String game, Path log, Process process, boolean direct) {
         this.game = game;
@@ -25,7 +26,8 @@ final class ProcessSession implements GameSession {
     }
 
     /** How long the game gets to put its files away after the world is saved. */
-    private static final long CLOSE_MS = 1000;
+    private static final long CLOSE_MS = 600;
+    private static final int LOOK_MS = 40;
     /** The game writes this in every version when the player goes back to the title screen. */
     private static final String LEFT = "Stopping singleplayer server as player logged out";
 
@@ -59,7 +61,7 @@ final class ProcessSession implements GameSession {
             while (process.isAlive()) {
                 int n = file.read(buffer);
                 if (n <= 0) {
-                    Thread.sleep(200);
+                    Thread.sleep(arrival.joined() ? LOOK_MS : 150);
                     continue;
                 }
                 for (int i = 0; i < n; i++) {
@@ -68,9 +70,11 @@ final class ProcessSession implements GameSession {
                         continue;
                     }
                     arrival.read(line.toString());
+                    leaving |= arrival.left();
                     if (lock != null && line.indexOf(LEFT) >= 0) {
+                        leaving = true;
                         while (process.isAlive() && !free(lock)) {
-                            Thread.sleep(300);
+                            Thread.sleep(LOOK_MS);
                         }
                         Thread.sleep(CLOSE_MS);
                         stop();
@@ -115,6 +119,11 @@ final class ProcessSession implements GameSession {
     @Override
     public boolean running() {
         return process.isAlive();
+    }
+
+    @Override
+    public boolean leaving() {
+        return leaving;
     }
 
     @Override

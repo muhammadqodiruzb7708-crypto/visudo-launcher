@@ -1,17 +1,14 @@
 package dev.visudo.launcher.ui;
 
 import com.badlogic.gdx.Gdx;
-import java.io.ByteArrayInputStream;
-import java.util.Arrays;
+import dev.visudo.launcher.core.Look;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Base64;
-import javazoom.jl.decoder.Bitstream;
-import javazoom.jl.decoder.Header;
-import javazoom.jl.decoder.JavaLayerException;
-import javazoom.jl.decoder.MP3Decoder;
-import javazoom.jl.decoder.OutputBuffer;
 
 /**
- * Plays {@link Ambience} on a thread of its own. Everything, Patrick's voice too, goes through one single speaker: a
+ * Plays {@link Ambience} on a thread of its own. Everything, the animals' voices too, goes through one single speaker: a
  * second one beside it made phones silence the first. It is only kept open while there is something to hear.
  */
 final class Sound {
@@ -65,7 +62,6 @@ final class Sound {
 
     private void play() {
         try {
-            ambience.voice(voice());
             while (waitForWork()) {
                 boolean fine = false;
                 try {
@@ -129,39 +125,31 @@ final class Sound {
         return (short) (Math.max(-1, Math.min(1, value)) * 32767);
     }
 
-    /** Patrick's voice as plain numbers, or null when it cannot be read. */
-    private static float[] voice() {
-        try {
-            Bitstream in = new Bitstream(new ByteArrayInputStream(Base64.getMimeDecoder().decode(Gdx.files.classpath(VOICE).readBytes())));
-            MP3Decoder decoder = new MP3Decoder();
-            OutputBuffer bytes = null;
-            float[] all = new float[Ambience.RATE * 3];
-            int size = 0;
-            float before = 0;
-            for (Header h = in.readFrame(); h != null; h = in.readFrame()) {
-                int channels = h.mode() == Header.SINGLE_CHANNEL ? 1 : 2;
-                if (bytes == null) {
-                    // The decoder keeps the first one it is given.
-                    bytes = new OutputBuffer(channels, false);
-                    decoder.setOutputBuffer(bytes);
+    /**
+     * The cry of an animal: the player's own recording, else the one it was born with.
+     *
+     * @param own may be null or missing
+     */
+    void pet(Look.Pet pet, Path own) {
+        Thread t = new Thread(() -> {
+            float[] cry = null;
+            try {
+                if (own != null && Files.isRegularFile(own)) {
+                    cry = Clip.read(Files.readAllBytes(own));
                 }
-                decoder.decodeFrame(h, in);
-                int length = bytes.reset();
-                byte[] b = bytes.getBuffer();
-                int times = Math.max(1, Ambience.RATE / h.frequency());
-                for (int i = 0; i + 1 < length; i += 2 * channels) {
-                    float value = (short) (b[i] & 255 | b[i + 1] << 8) / 32768f;
-                    for (int k = 1; k <= times && size < all.length; k++) {
-                        all[size++] = before + (value - before) * k / times;
-                    }
-                    before = value;
-                }
-                in.closeFrame();
+            } catch (IOException e) {
+                Gdx.app.error("visudo", "own voice", e);
             }
-            return Arrays.copyOf(all, size);
-        } catch (JavaLayerException | RuntimeException e) {
-            Gdx.app.error("visudo", "voice", e);
-            return null;
-        }
+            try {
+                if (cry == null) {
+                    cry = pet == Look.Pet.RABBIT ? Clip.read(Base64.getMimeDecoder().decode(Gdx.files.classpath(VOICE).readBytes())) : Voices.of(pet);
+                }
+            } catch (IOException | RuntimeException e) {
+                Gdx.app.error("visudo", "voice", e);
+            }
+            ambience.voice(cry);
+        }, "voice");
+        t.setDaemon(true);
+        t.start();
     }
 }

@@ -52,6 +52,22 @@ final class Boxes implements Disposable {
             return this;
         }
 
+        /** A box of any size in one color: every side shows the same square of the picture, which has {@code width} / 8 of them in a row. */
+        Builder plain(float x, float y, float z, float w, float h, float d, int cell) {
+            int u = cell * 8 % (int) width;
+            int v = cell * 8 / (int) width * 8;
+            float x2 = x + w;
+            float y2 = y + h;
+            float z2 = z + d;
+            quad(0, 0, 1, x, y, z2, x2, y, z2, x2, y2, z2, x, y2, z2, u, v, 8, 8);
+            quad(0, 0, -1, x2, y, z, x, y, z, x, y2, z, x2, y2, z, u, v, 8, 8);
+            quad(-1, 0, 0, x, y, z, x, y, z2, x, y2, z2, x, y2, z, u, v, 8, 8);
+            quad(1, 0, 0, x2, y, z2, x2, y, z, x2, y2, z, x2, y2, z2, u, v, 8, 8);
+            quad(0, 1, 0, x, y2, z2, x2, y2, z2, x2, y2, z, x, y2, z, u, v, 8, 8);
+            quad(0, -1, 0, x, y, z, x2, y, z, x2, y, z2, x, y, z2, u, v, 8, 8);
+            return this;
+        }
+
         private void quad(float nx, float ny, float nz, float ax, float ay, float az, float bx, float by, float bz,
                           float cx, float cy, float cz, float dx, float dy, float dz, int u, int v, int w, int h) {
             float e = 0.01f;

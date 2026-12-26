@@ -79,6 +79,25 @@ final class SkinMod {
         Json.save(file, config);
     }
 
+    /** True when the launcher has put it there, up to 0.9.0 for every version. */
+    static boolean ours(Instances.Instance instance) {
+        Path file = instance.dir().resolve("CustomSkinLoader/CustomSkinLoader.json");
+        try {
+            return installed(instance) && Files.isRegularFile(file) && Files.readString(file).contains("\"" + OURS);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    static void remove(Instances.Instance instance) throws IOException {
+        for (Modrinth.Installed i : Modrinth.installed(instance)) {
+            if (i.projectId().equals(PROJECT)) {
+                Modrinth.remove(instance, i);
+            }
+        }
+        FileTools.deleteTree(instance.dir().resolve("CustomSkinLoader"));
+    }
+
     static boolean installed(Instances.Instance instance) {
         return Modrinth.installed(instance).stream().anyMatch(i -> i.projectId().equals(PROJECT));
     }

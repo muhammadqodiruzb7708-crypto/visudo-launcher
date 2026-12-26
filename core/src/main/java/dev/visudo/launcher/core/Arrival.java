@@ -17,8 +17,11 @@ public final class Arrival {
      * Only where the game itself begins a line, with its time or in its XML form: friends reach the port that stands
      * here, so nobody may be able to write such a line in the chat. The second wording is that of 26.3.
      */
-    private static final Pattern SERVING = Pattern.compile("^\\s*(?:<log4j:Message><!\\[CDATA\\[|\\[[0-9:.]+\\] \\[[^\\[\\]<>]+\\](?::| \\([A-Za-z ]+\\):?) )?"
+    private static final String BEGINS = "^\\s*(?:<log4j:Message><!\\[CDATA\\[|\\[[0-9:.]+\\] \\[[^\\[\\]<>]+\\](?::| \\([A-Za-z ]+\\):?) )?";
+    private static final Pattern SERVING = Pattern.compile(BEGINS
             + "(?:Started serving on|Published LAN server on port) (\\d{1,5})(?!\\d)");
+    /** Our mod writes this when the player goes: the game only tidies up from then on. */
+    private static final Pattern LEFT = Pattern.compile(BEGINS + "(?:\\[STDOUT\\]: )?\\[Visudo\\] (?:leaving the world|back to the launcher)");
     private static final Pattern PACE = Pattern.compile("\\[Visudo\\] pace (\\d{1,4})");
     private static final Object[][] SIGNS = {
         {"Setting user:", 0.22f, "O'yin ochilmoqda"},
@@ -41,11 +44,13 @@ public final class Arrival {
     private volatile boolean joined;
     private volatile boolean seen;
     private volatile boolean failed;
+    private volatile boolean left;
     private volatile int port;
     private volatile IntConsumer pace = fps -> { };
 
     /** Takes a line of the log, or several at once. */
     public void read(String line) {
+        left |= line.contains("[Visudo] ") && LEFT.matcher(line).find();
         if (seen) {
             port(line);
             Matcher m = PACE.matcher(line);
@@ -121,6 +126,11 @@ public final class Arrival {
     /** True when it did not work and the game shows why. */
     public boolean failed() {
         return failed;
+    }
+
+    /** True once the player has left; there is nothing more to see in the game. */
+    public boolean left() {
+        return left;
     }
 
     /** The port on which the player has opened the world to others, or 0. */

@@ -17,7 +17,7 @@ public final class GameActivity extends MainActivity {
     private static final String PROFILE = "7b9f0c1e-5d6a-4c1b-9a50-3f1c5e0b7a11";
 
     /** How long the game gets to put its files away after the world is saved. */
-    private static final long CLOSE_MS = 1000;
+    private static final long CLOSE_MS = 250;
     /** The layout that the launcher asked for last. */
     private static final String CONTROLS = "visudo.controls";
 
@@ -78,7 +78,7 @@ public final class GameActivity extends MainActivity {
     private static void closeWhenSaved() {
         try {
             do {
-                Thread.sleep(400);
+                Thread.sleep(50);
             } while (holdsWorld());
             Thread.sleep(CLOSE_MS);
         } catch (InterruptedException e) {
