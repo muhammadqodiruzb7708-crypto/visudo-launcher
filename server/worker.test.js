@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { database, serve } from './local.mjs';
+// A copy of its own: the first one has already made its tables in another database.
+import worker, { World } from './worker.js?worlds';
 
 let site;
 let mojang;
@@ -107,4 +109,115 @@ test('nonsense is refused', async () => {
   assert.equal((await call('PUT', '/v1/skin', key, png(64, 64, 1).subarray(0, 60))).status, 400);
   assert.equal((await call('PUT', '/v1/skin', key, Buffer.alloc(70000))).status, 413);
   assert.equal((await call('GET', '/csl/%27OR1.json')).status, 404);
+});
+
+/** Connections and an object that behave like Cloudflare's, without the network. */
+function room() {
+  const env = { DB: database(), objects: new Map() };
+  env.WORLDS = {
+    idFromName: (name) => name,
+    get(name) {
+      if (!env.objects.has(name)) {
+        const lines = [];
+        const ctx = {
+          acceptWebSocket: (s, tags) => lines.push(Object.assign(s, { tags })),
+          getWebSockets: (tag) => lines.filter((s) => s.readyState === 1 && (!tag || s.tags.includes(tag))),
+        };
+        env.objects.set(name, new World(ctx, env));
+      }
+      return env.objects.get(name);
+    },
+  };
+  return env;
+}
+
+class Line {
+  readyState = 1;
+  got = [];
+  send(m) {
+    this.got.push(typeof m === 'string' ? JSON.parse(m) : [...m]);
+  }
+  close() {
+    this.readyState = 3;
+  }
+  serializeAttachment(a) {
+    this.kept = structuredClone(a);
+  }
+  deserializeAttachment() {
+    return structuredClone(this.kept);
+  }
+}
+
+test('worlds of friends: listed, joined, passed on and closed', async () => {
+  const env = room();
+  const lines = [];
+  const RealResponse = globalThis.Response;
+  globalThis.WebSocketPair = class {
+    constructor() {
+      this[0] = new Line();
+      this[1] = new Line();
+      lines.push(this[1]);
+    }
+  };
+  // Node's own Response knows no answer 101.
+  globalThis.Response = class extends RealResponse {
+    constructor(body, init) {
+      super(body, init?.status === 101 ? { status: 200 } : init);
+    }
+  };
+  try {
+    const ask = async (path, key, socket = false) => {
+      const r = await worker.fetch(new Request(`https://v${path}`, {
+        headers: { ...(key && { authorization: `Bearer ${key}` }), ...(socket && { upgrade: 'websocket' }) },
+      }), env);
+      return { status: r.status, body: socket && r.ok ? null : await r.json() };
+    };
+    const open = async (name) => (await (await worker.fetch(new Request('https://v/v1/accounts', { method: 'POST', body: JSON.stringify({ name }) }), env)).json()).key;
+    const ali = await open('Ali_uz');
+    const vali = await open('Vali_uz');
+
+    assert.equal((await ask('/v1/worlds')).status, 401);
+    assert.equal((await ask('/v1/worlds/host?name=x&version=1.21.1', ali)).status, 426);
+    assert.equal((await ask(`/v1/worlds/host?name=${encodeURIComponent('Qal\u202E\n§aa')}&version=1.21.1&open=1`, ali, true)).status, 200);
+    const host = lines[0];
+    const { code } = host.got[0];
+    assert.match(code, /^[A-Z0-9]{8}$/);
+    const world = { id: code, player: 'Ali_uz', name: 'Qalaa', version: '1.21.1', players: 0 };
+    assert.deepEqual((await ask('/v1/worlds', vali)).body.worlds.map((w) => ({ ...w })), [world]);
+    assert.deepEqual((await ask('/v1/worlds', ali)).body.worlds, [], 'not their own');
+    assert.equal((await ask(`/v1/worlds/${code}`, vali)).body.player, 'Ali_uz');
+    assert.equal((await ask('/v1/worlds/AAAAAAAA/join', vali, true)).status, 404);
+
+    const object = [...env.objects.values()][0];
+    assert.equal((await ask(`/v1/worlds/${code}/join`, vali, true)).status, 200);
+    assert.equal((await ask(`/v1/worlds/${code}/join`, vali, true)).status, 200);
+    assert.deepEqual(host.got.slice(1), [{ in: 1, name: 'Vali_uz' }, { in: 2, name: 'Vali_uz' }]);
+    const [, first, second] = lines;
+    await object.webSocketMessage(first, new Uint8Array([7, 8]).buffer);
+    assert.deepEqual(host.got.at(-1), [0, 1, 7, 8]);
+    await object.webSocketMessage(host, new Uint8Array([0, 2, 9]).buffer);
+    assert.deepEqual([first.got, second.got], [[], [[9]]], 'only the one it is for');
+    await object.webSocketMessage(first, '{"out":2}');
+    assert.equal(second.readyState, 1, 'a guest cannot send others away');
+    await object.webSocketMessage(host, '{"here":2}');
+    assert.equal((await ask('/v1/worlds', vali)).body.worlds[0].players, 2);
+    await object.webSocketMessage(host, '{"out":2}');
+    assert.equal(second.readyState, 3);
+    first.readyState = 3;
+    await object.webSocketClose(first);
+    assert.deepEqual(host.got.at(-1), { out: 1 });
+
+    // A second line of the same host takes the place of the first one.
+    await ask('/v1/worlds/host?name=B&version=1.21.1&open=0', ali, true);
+    assert.equal(host.readyState, 3);
+    await object.webSocketClose(host);
+    assert.deepEqual((await ask('/v1/worlds', vali)).body.worlds, [], 'for friends with the code only');
+    const again = lines.at(-1).got[0].code;
+    assert.equal((await ask(`/v1/worlds/${again}`, vali)).status, 200);
+    lines.at(-1).readyState = 3;
+    await object.webSocketClose(lines.at(-1));
+    assert.equal((await ask(`/v1/worlds/${again}`, vali)).status, 404);
+  } finally {
+    globalThis.Response = RealResponse;
+  }
 });

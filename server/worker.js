@@ -1,8 +1,12 @@
-// Visudo skin server: a Cloudflare Worker with one D1 database bound as DB. How to set it up: docs/VISUDO-SERVER.md
+// Visudo server: a Cloudflare Worker with one D1 database bound as DB and a Durable Object class bound as WORLDS.
+// How to set it up: docs/VISUDO-SERVER.md
 //
 // It keeps a name, a skin and a Minecraft name. No e-mail, password or Microsoft token ever comes here. An account is
 // opened with a random key, and only the key's hash is stored. A skin is shown to others only for a Minecraft name that
 // Mojang has confirmed, so nobody can dress somebody else.
+//
+// It also brings worlds opened to LAN to friends far away: it passes the game's bytes on and looks at none of them.
+// Who may join is decided by the game itself, which asks Mojang about every player.
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS accounts (key TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -10,11 +14,17 @@ const TABLES = [
     word TEXT, word_at INTEGER, created INTEGER NOT NULL)`,
   'CREATE INDEX IF NOT EXISTS accounts_skin ON accounts (skin)',
   'CREATE TABLE IF NOT EXISTS skins (hash TEXT PRIMARY KEY, png BLOB NOT NULL)',
+  `CREATE TABLE IF NOT EXISTS worlds (id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, player TEXT NOT NULL, name TEXT NOT NULL,
+    version TEXT NOT NULL, open INTEGER NOT NULL, players INTEGER NOT NULL, seen INTEGER NOT NULL)`,
   'CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, used INTEGER NOT NULL, until INTEGER NOT NULL)',
 ];
 const NAME = /^[A-Za-z0-9_]{3,16}$/;
 const MAX_SKIN = 64 * 1024;
 const HOUR = 3600;
+/** A world that has not called for so long is gone. */
+const SILENCE = 90;
+const MOST_GUESTS = 10;
+const MOST_MESSAGE = 256 * 1024;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** An answer that is the caller's fault; the launcher shows its text to the player as it is. */
@@ -47,6 +57,8 @@ export default {
 async function route(request, env) {
   const url = new URL(request.url);
   const texture = url.pathname.match(/^\/csl\/textures\/([0-9a-f]{64})$/);
+  const world = url.pathname.match(/^\/v1\/worlds\/([A-Z0-9]{8})$/);
+  const join = url.pathname.match(/^\/v1\/worlds\/([A-Z0-9]{8})\/join$/);
   const player = url.pathname.match(/^\/csl\/([A-Za-z0-9_]{1,16})\.json$/);
   switch (`${request.method} ${url.pathname}`) {
     case 'POST /v1/accounts':
@@ -61,7 +73,17 @@ async function route(request, env) {
       return challenge(await owner(request, env), env);
     case 'POST /v1/minecraft/confirm':
       return confirm(await owner(request, env), request, env);
+    case 'GET /v1/worlds':
+      return worlds(await owner(request, env), env);
+    case 'GET /v1/worlds/host':
+      return host(await owner(request, env), request, url, env);
     default:
+      if (request.method === 'GET' && world) {
+        return look(await owner(request, env), world[1], env);
+      }
+      if (request.method === 'GET' && join) {
+        return visit(await owner(request, env), join[1], request, env);
+      }
       if (request.method === 'GET' && texture) {
         return picture(texture[1], env);
       }
@@ -104,6 +126,7 @@ function shown(a) {
 
 async function remove(account, env) {
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM worlds WHERE owner = ?').bind(account.key),
     env.DB.prepare('DELETE FROM accounts WHERE key = ?').bind(account.key),
     unused(env, account.skin),
   ]);
@@ -227,6 +250,184 @@ async function confirm(account, request, env) {
     env.DB.prepare('UPDATE accounts SET minecraft = ? WHERE key = ?').bind(proven, account.key),
   ]);
   return json({ ...shown(account), minecraft: proven });
+}
+
+// --- worlds of friends ---
+
+/** Worlds that are open right now to everybody who has a Visudo profile. */
+async function worlds(account, env) {
+  const rows = await env.DB.prepare('SELECT id, player, name, version, players FROM worlds WHERE open = 1 AND seen > ? AND owner <> ? ORDER BY seen DESC LIMIT 50')
+    .bind(now() - SILENCE, account.key).all();
+  return json({ worlds: rows.results });
+}
+
+/** One world by its code, listed or not. */
+async function look(account, id, env) {
+  await limit(env, `look ${account.key}`, 120, HOUR);
+  const row = await env.DB.prepare('SELECT id, player, name, version, players FROM worlds WHERE id = ? AND seen > ?').bind(id, now() - SILENCE).first();
+  if (!row) {
+    throw new Refused(404, "Bunday kodli ochiq olam yo'q.");
+  }
+  return json(row);
+}
+
+/** The player's launcher calls from next to the world and stays on the line. */
+async function host(account, request, url, env) {
+  socketOnly(request, env);
+  await limit(env, `host ${account.key}`, 60, HOUR);
+  const name = plain(url.searchParams.get('name'), 40) || 'Olam';
+  const version = plain(url.searchParams.get('version'), 24);
+  const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => LETTERS[b % 32]).join('');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM worlds WHERE seen < ? OR owner = ?').bind(now() - SILENCE, account.key),
+    env.DB.prepare('INSERT INTO worlds (id, owner, player, name, version, open, players, seen) VALUES (?, ?, ?, ?, ?, ?, 0, ?)')
+      .bind(id, account.key, account.name, name, version, url.searchParams.get('open') === '1' ? 1 : 0, now()),
+  ]);
+  return line(env, account.key, request, { role: 'host', id });
+}
+
+async function visit(account, id, request, env) {
+  socketOnly(request, env);
+  await limit(env, `join ${account.key}`, 200, HOUR);
+  const world = await env.DB.prepare('SELECT owner FROM worlds WHERE id = ? AND seen > ?').bind(id, now() - SILENCE).first();
+  if (!world) {
+    throw new Refused(404, 'Bu olam yopilgan.');
+  }
+  return line(env, world.owner, request, { role: 'guest', id, name: account.name });
+}
+
+function socketOnly(request, env) {
+  if (!env.WORLDS) {
+    throw new Refused(501, "Bu serverda uzoqdan o'ynash yoqilmagan.");
+  }
+  if ((request.headers.get('upgrade') ?? '').toLowerCase() !== 'websocket') {
+    throw new Refused(426, 'WebSocket kerak.');
+  }
+}
+
+/** Hands the connection to the object that belongs to this host. The secret key stays here. */
+function line(env, owner, request, what) {
+  const headers = new Headers({ upgrade: 'websocket', 'x-visudo': JSON.stringify(what) });
+  return env.WORLDS.get(env.WORLDS.idFromName(owner)).fetch(new Request('https://world/', { headers }));
+}
+
+/** Letters, digits and signs on one line; whatever could draw outside of its line is left out. */
+function plain(text, most) {
+  return [...String(text ?? '').replace(/[\p{C}\p{Zl}\p{Zp}§]/gu, '')].slice(0, most).join('').trim();
+}
+
+/**
+ * One open world: the host's line and those of the guests. Messages to and from the host start with two bytes, the
+ * guest's number. The object sleeps while nobody says anything, so everything it must know hangs on the connections.
+ */
+export class World {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    const what = JSON.parse(request.headers.get('x-visudo'));
+    const [client, server] = Object.values(new WebSocketPair());
+    const host = this.host();
+    if (what.role === 'host') {
+      for (const old of this.ctx.getWebSockets()) {
+        close(old, 'yangi ulanish');
+      }
+      this.ctx.acceptWebSocket(server, ['host', what.id]);
+      server.serializeAttachment({ role: 'host', id: what.id, next: 1 });
+      server.send(JSON.stringify({ code: what.id }));
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    const at = host?.deserializeAttachment();
+    if (!host || at.id !== what.id) {
+      return json({ error: 'Bu olam yopilgan.' }, 404);
+    }
+    if (this.ctx.getWebSockets('guest').length >= MOST_GUESTS) {
+      return json({ error: "Olamda joy qolmadi." }, 429);
+    }
+    const number = at.next;
+    host.serializeAttachment({ ...at, next: number % 65535 + 1 });
+    this.ctx.acceptWebSocket(server, ['guest', `guest ${number}`]);
+    server.serializeAttachment({ role: 'guest', number });
+    host.send(JSON.stringify({ in: number, name: what.name }));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** The newest one: an old line can hang on for a moment after a new one was made. */
+  host() {
+    return this.ctx.getWebSockets('host').filter((s) => s.readyState === 1).at(-1);
+  }
+
+  async webSocketMessage(socket, message) {
+    const at = socket.deserializeAttachment();
+    if (typeof message !== 'string') {
+      if (message.byteLength > MOST_MESSAGE) {
+        close(socket, 'juda katta');
+        return;
+      }
+      this.pass(at, new Uint8Array(message));
+      return;
+    }
+    if (at.role !== 'host' || message.length > 200) {
+      return;
+    }
+    let o;
+    try {
+      o = JSON.parse(message);
+    } catch {
+      return;
+    }
+    if (Number.isInteger(o?.out)) {
+      this.ctx.getWebSockets(`guest ${o.out}`).forEach((s) => close(s, 'olam yopdi'));
+    } else if (Number.isInteger(o?.here)) {
+      await this.env.DB.prepare('UPDATE worlds SET seen = ?, players = ? WHERE id = ?')
+        .bind(now(), Math.max(0, Math.min(MOST_GUESTS, o.here)), at.id).run();
+      // The host hangs up when it hears nothing for long.
+      socket.send('{}');
+    }
+  }
+
+  pass(at, data) {
+    if (at.role === 'guest') {
+      const both = new Uint8Array(data.length + 2);
+      both[0] = at.number >> 8;
+      both[1] = at.number & 255;
+      both.set(data, 2);
+      this.host()?.send(both);
+    } else if (data.length > 2) {
+      this.ctx.getWebSockets(`guest ${data[0] << 8 | data[1]}`).forEach((s) => s.readyState === 1 && s.send(data.subarray(2)));
+    }
+  }
+
+  async webSocketClose(socket) {
+    await this.gone(socket);
+  }
+
+  async webSocketError(socket) {
+    await this.gone(socket);
+  }
+
+  async gone(socket) {
+    const at = socket.deserializeAttachment();
+    close(socket, '');
+    if (at.role === 'guest') {
+      this.host()?.send(JSON.stringify({ out: at.number }));
+      return;
+    }
+    await this.env.DB.prepare('DELETE FROM worlds WHERE id = ?').bind(at.id).run();
+    if (!this.host()) {
+      this.ctx.getWebSockets('guest').forEach((s) => close(s, 'olam yopildi'));
+    }
+  }
+}
+
+function close(socket, why) {
+  try {
+    socket.close(1000, why);
+  } catch {
+    // Closed already.
+  }
 }
 
 // --- small helpers ---

@@ -17,7 +17,7 @@ Boshqa launcherning o'z ekranlari, akkaunt va yuklab olish qismi yig'ilmaydi: bu
 - O'yin argumentlarini `core` tayyorlaydi (`LaunchPlan.arguments`), dvigatel LWJGL, Java va grafikani qo'shadi. Token faqat `Intent` ichida o'tadi, faylga va jurnalga yozilmaydi.
 - O'yin alohida jarayonda (`:game`) ochiladi. Yiqilsa, menyu joyida qoladi va sababini aytadi.
 - Tugmaga sig'magan so'z kichikroq yoziladi (`ControlButton`).
-- `src/main/java` dagi `Engine`, `GameStart`, `GameActivity`, `LogShare` bizniki.
+- `src/main/java` dagi `Engine`, `GameStart`, `GameActivity`, `Companion`, `LogShare` bizniki. `Companion` launcherning o'yin yonida ishlaydigan qismi uchun eshik.
 
 ## O'zgartirish yoki almashtirish
 

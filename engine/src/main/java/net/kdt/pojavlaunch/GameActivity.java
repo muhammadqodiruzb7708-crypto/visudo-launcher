@@ -45,6 +45,9 @@ public final class GameActivity extends MainActivity {
         chooseControls(start.controls);
         LauncherPreferences.PREF_BUTTON_ALL_CAPS = false;
         super.onCreate(state);
+        // The menu goes over into the game without the usual jump of one screen over another.
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        accompany(start);
         if (start.endsWithWorld) {
             Logger.addLogListener(new Logger.eventLogListener() {
                 private boolean left;
@@ -58,6 +61,17 @@ public final class GameActivity extends MainActivity {
                 }
             });
         }
+    }
+
+    private void accompany(GameStart start) {
+        final Companion companion;
+        try {
+            companion = (Companion) Class.forName(start.companion).getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        companion.opened(this, start.note);
+        Logger.addLogListener(companion::log);
     }
 
     /** Back to our own menu instead of the game's: the world is saved when the game lets go of its lock file. */

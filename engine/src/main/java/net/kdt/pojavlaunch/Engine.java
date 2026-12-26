@@ -97,6 +97,7 @@ public final class Engine {
             android.util.Log.w("Engine", "Could not remove " + exit);
         }
         from.startActivity(start.intent(from));
+        from.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 
     public static boolean running(Context context) {
