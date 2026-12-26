@@ -5,28 +5,15 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
-import com.badlogic.gdx.utils.Disposable;
 import java.util.Random;
 
-/** Patrick, a brown rabbit. He likes being stroked. Tapped, he squeaks, jumps up with wide eyes, and then laughs. */
-final class Patrick implements Disposable {
-    static final String NAME = "Patrick";
-    private static final float PIXEL = 0.050f;
-    private static final float HOP_SECONDS = 0.55f;
-
+/** Patrick, a brown rabbit, the first of the animals. He likes being stroked. */
+final class Patrick extends Pet {
     private static final int BROWN = 0x8b5a34ff;
     private static final int DEEP = 0x6d4326ff;
     private static final int CREAM = 0xe9cfa6ff;
     private static final int INNER = 0xe3a08cff;
     private static final int NOSE = 0xd9776fff;
-
-    private enum Face {
-        USUAL, BLINK, STARTLED, LAUGHING
-    }
-
-    /** How long the fright lasts, and when the laughing is over. */
-    private static final float FRIGHT_SECONDS = 0.42f;
-    private static final float JOY_SECONDS = 2.3f;
 
     private final Texture[] fur = new Texture[Face.values().length];
     private final Boxes body = new Boxes.Builder(64, 48).box(-4, 0, -6, 8, 7, 10, 0, 0, 0).box(-3, 1, 4, 6, 5, 1, 0, 26, 0).at(0, 0, 0);
@@ -42,12 +29,6 @@ final class Patrick implements Disposable {
     private final Matrix4 headBase = new Matrix4();
     private final Matrix4 tmp = new Matrix4();
     private final Matrix4 earBase = new Matrix4();
-    private float time;
-    private float hop = HOP_SECONDS;
-    private float pressed;
-    private float look;
-    /** Seconds since he was tapped. */
-    private float mood = JOY_SECONDS;
 
     Patrick() {
         for (Face f : Face.values()) {
@@ -59,52 +40,15 @@ final class Patrick implements Disposable {
         return new Boxes.Builder(64, 48).box(-1.5f, 0, -0.5f, 3, 8, 1, 50, 14, 0).at(0, 0, 0);
     }
 
-    void hop() {
-        if (hop >= HOP_SECONDS) {
-            hop = 0;
-        }
-        mood = 0;
-    }
-
-    private Face face() {
-        if (mood < FRIGHT_SECONDS) {
-            return Face.STARTLED;
-        } else if (mood < JOY_SECONDS || pressed > 0.75f) {
-            return Face.LAUGHING;
-        }
-        // Every few seconds, sometimes twice.
-        float beat = time % 4.3f;
-        return beat < 0.13f || time % 12.9f > 4.6f && beat > 0.3f && beat < 0.42f ? Face.BLINK : Face.USUAL;
-    }
-
-    /** 1 right after he was tapped, down to 0 when he has calmed down. */
-    private float joy() {
-        return MathUtils.clamp((JOY_SECONDS - mood) / 0.5f, 0, 1);
-    }
-
-    /** @param petting 0..1, how hard a hand presses
-     *  @param lookX -1..1, where the pointer is */
-    void update(float dt, float petting, float lookX) {
-        time += dt;
-        hop += dt;
-        mood += dt;
-        float ease = 1 - (float) Math.exp(-6 * dt);
-        pressed += (petting - pressed) * ease;
-        look += (MathUtils.clamp(lookX, -1, 1) * 22 - look) * ease;
-    }
-
-    private float jump() {
-        return hop < HOP_SECONDS ? MathUtils.sin(hop / HOP_SECONDS * MathUtils.PI) * 0.40f : joy() * Math.abs(MathUtils.sin(mood * 11)) * 0.045f;
-    }
-
-    /** Height of the tips of the ears above the seat. */
+    @Override
     float top() {
         return 19.5f * PIXEL + jump();
     }
 
+    @Override
     void render(ShaderProgram shader, float x, float y, float z, float turn) {
         fur[face().ordinal()].bind(0);
-        float fright = mood < FRIGHT_SECONDS ? 1 - mood / FRIGHT_SECONDS : 0;
+        float fright = fright();
         float joy = joy();
         shader.setUniformi("u_texture", 0);
         float breath = MathUtils.sin(time * 3.1f) * 0.012f;
@@ -242,14 +186,6 @@ final class Patrick implements Disposable {
         p.drawPixel(spark + 1, y, 0xffffffff);
         p.drawPixel(spark, y + 1, 0xffffffff);
         p.drawPixel(x + 2, y + 2, 0x8a5a3cff);
-    }
-
-    private static void fill(Pixmap p, Random r, int x, int y, int w, int h, int color) {
-        for (int i = 0; i < w; i++) {
-            for (int j = 0; j < h; j++) {
-                p.drawPixel(x + i, y + j, Blocks.shade(color, 0.94f + r.nextFloat() * 0.12f));
-            }
-        }
     }
 
     @Override
