@@ -2,6 +2,23 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-26, 0.5.0
+
+- Yangi sahna: `Landscape` (ko'l, torii, sakuralar, qorli tog'), `Voxels` (bloklarni mesh qiladi), `Avatar` (skameykada o'tiradi, Akkaunt oynasida turadi), `Patrick` (jigarrang quyon), `Boxes`. Ismlar figuralar ustida. Sekin qurilmada avval ko'ldagi aks, keyin sahna aniqligi kamayadi (`LauncherApp.ease`).
+- Minecraft menyusisiz kirish: `NewWorld` olam faylini o'zi yozadi (1.20-1.21.11 va 26.1+ formatlari), `quickPlay` uni ochadi. O'yinchi olamdan chiqsa va olam saqlansa (`session.lock` bo'shaganda), o'yin yopiladi va launcher qoladi: `ProcessSession.watch`, telefonda `GameActivity`.
+- 1.20 dan eski versiyalarda bunday imkoniyat yo'q, ular o'z menyusida ochiladi (faqat Olamlar ro'yxatidan). Serverdan chiqqanda hozircha Minecraft menyusi ko'rinadi: jurnalda belgi yo'q.
+- LAN: `LanGames` o'yinning 224.0.2.60:4445 chaqiruvini eshitadi. Kirish uchun baribir Microsoft akkaunt kerak.
+- Modlar: `Pack` tayyor to'plamlari, `takeAlong` modlarni boshqa versiyaga ko'chiradi.
+- Tezlik: `Tez rejim` (Lithium va boshqalar, telefonda Sodium'siz), `Graphics` to'plamlari, telefonda tasvir aniqligi, eski versiyalarga Mojang'ning G1 sozlamalari.
+
+Tekshirildi (Linux, demo rejimida, haqiqiy o'yin): launcher yozgan olamlar 1.20.1 (Baland tog'lar), 1.21.11 (Tekis), 26.4.1 (Oddiy, Katta biomlar) da ochildi; chiqqanda o'yin 3-7 soniyada yopildi; haqiqiy "Open to LAN" olamini launcher topdi va versiyasini aniqladi; 4 to'plam birga 1.21.11 da ishga tushdi; 1.21.1 modlari 26.4.1 ga ko'chdi.
+
+FPS o'lchovi (1.21.11, videokartasiz server, 400x225 oyna, bir joy, bitta o'lchov): oddiy 9, Tez rejim 11, Tez rejim + "Eng tez" 29. Bu raqamlar haqiqiy videokartaga ko'chmaydi. Boshqa launcherlar bilan solishtirilmagan.
+
+Android 11 emulyatorida: yangi sahna va menyu, "Davom etish" Minecraft menyusisiz olam yuklash oynasigacha bordi (1.21.1, Fabric, telefon modlari bilan). Olamning o'zi ko'rilmadi: tezlatishsiz emulyatorda yer yaratish yarim soatda ham tugamadi (ishchi oqim ishlab turgan edi). Sinash uchun qulay sozlama: `-XX:-UseSSE42Intrinsics -XX:TieredStopAtLevel=1`.
+
+**Tekshirilmadi:** o'z olamini Microsoft akkaunt bilan ochish, ikki o'yinchi LAN'da birga, haqiqiy telefon va uning Wi-Fi'sida LAN qidiruvi, telefonda olamdan chiqqanda yopilish.
+
 ## Claude, `ai/launcher-core`, 2026-12-26, 0.4.0
 
 - Akkaunt oynasi (`AccountView`): Microsoft, Visudo, Offline. Offline faqat avval tekshirilgan Microsoft akkaunt bilan to'liq o'yinni ochadi; sinov yig'masida u rasmiy demoni ochadi. Demoda o'yinchi nomi Visudo nomidan olinadi.
