@@ -8,6 +8,8 @@ O'yin telefonda [Amethyst-Android](https://github.com/AngelAuraMC/Amethyst-Andro
 2. Kerakli Java (8, 17, 21 yoki 25) yo'q bo'lsa, Android nusxasi yuklanadi (taxminan 30 MB).
 3. `PhoneEngine` versiya faylini `files/engine/run/game` ga yozadi va o'yin ekranini alohida jarayonda ochadi.
 
+4. `GameCompanion` o'yin jarayonida ishlaydi: `CloudsView` o'yinning yuklash oynalarini olam ko'ringuncha yopib turadi, `Tunnel` uzoqdagi do'stlar bilan aloqani ushlaydi. 40 soniyadan keyin ekranni bosib, bulutlar ortiga qarash mumkin.
+
 ## Cheklovlar
 
 - Android 8 va yangirog'i, OpenGL ES 3.
@@ -17,11 +19,11 @@ O'yin telefonda [Amethyst-Android](https://github.com/AngelAuraMC/Amethyst-Andro
 
 ## Tugmalar
 
-Sozlamalar > Tugmalar: joylashuv (Joystik, Klassik, Bedrock uslubi, PvP, Qurilish, Chapaqay, Kam tugma), ko'rinish, o'lcham va quyuqlik. Har bir tugmani alohida o'zgartirish: o'yinda "Ko'proq" > "Sozlash" > "Tugmalarni o'zgartirish", tugagach yuqoridagi belgi orqali saqlang.
+Sozlamalar > Tugmalar: joylashuv (Visudo MQAH, Joystik, Klassik, Bedrock uslubi, PvP, Qurilish, Chapaqay, Kam tugma), ko'rinish, o'lcham va quyuqlik. Har bir tugmani alohida o'zgartirish: o'yinda "Ko'proq" > "Sozlash" > "Tugmalarni o'zgartirish", tugagach yuqoridagi belgi orqali saqlang.
 
 ## Tezlik
 
-Sozlamalar > Tasvir aniqligi FPS ga eng ko'p ta'sir qiladi, keyin "O'yin ko'rinishi: Eng tez". "Tez rejim" telefonda Lithium, FerriteCore va Entity Culling qo'yadi.
+Sozlamalar > Tasvir aniqligi FPS ga eng ko'p ta'sir qiladi, keyin "O'yin ko'rinishi: Eng tez". "Tez rejim" telefonda Lithium, FerriteCore, Entity Culling va Ksyxis qo'yadi.
 
 ## Muammo bo'lsa
 

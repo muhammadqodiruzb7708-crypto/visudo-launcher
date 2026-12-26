@@ -80,6 +80,7 @@ final class PhoneEngine implements Engine {
         GameStart game = new GameStart(start.dir().toString(), start.jar().toString(),
                 net.kdt.pojavlaunch.Engine.javaFor(start.java()), start.memoryMb(), name(start.renderer()),
                 start.endsWithWorld(), start.resolution(), controls.toString(),
+                GameCompanion.class.getName(), new GameCompanion.Note(start.title(), start.game(), start.tunnel()).json(),
                 start.arguments().toArray(new String[0]));
         long now = System.currentTimeMillis();
         activity.runOnUiThread(() -> net.kdt.pojavlaunch.Engine.start(activity, game));

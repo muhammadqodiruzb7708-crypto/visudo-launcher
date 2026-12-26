@@ -2,6 +2,23 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-26, 0.6.0
+
+- Sahna: `Sky` (qora tuynuk, yulduz nurini egadi), `Landscape` (sariq dala, tosh, qurigan daraxtlar, qilich), shamolda egiladigan o't, uzoqdagi "kimdir" (`Scene.watchStranger`), qarg'alar. Ko'l, tog' va sakuralar olib tashlandi. Qo'l Patrickning ustida tinch turadi, uni bossangiz silaydi. Sekin qurilmada avval uzoqdagi o't chizilmaydi (`Scene.rich`).
+- `Space`: olamlar quyosh atrofidagi sayyoralar. Ko'rinishi nomidan (seed) kelib chiqadi, hardkor olam lavali, server binafsha. Bitta sahifada 6 olam. `FlightView` yuklash oynasi o'rnida: sayyoraga uchish. Kompyuterda launcher o'yin oynasini yopib turadi (`Platform.cover`), olam ochilgach so'nadi.
+- `Arrival` o'yin jurnalidan yo'lning qayerida ekanini biladi. `mod` ("visudo-entry") kamerani osmondan olib tushadi, `EntryMod` uni Fabric/Quilt li versiyaga har safar qo'yadi. Mod o'yin klasslarini nom bilan topadi: 1.14.4-1.21.11 uchun intermediary, 26.1+ uchun o'z nomlari.
+- Telefon: `GameCompanion` va `CloudsView` o'yin jarayonida (`net.kdt.pojavlaunch.Companion` orqali), Minecraft yuklash oynalarini yopib turadi.
+- Uzoqdagi LAN: `Tunnel` + `WebSocket` (core) va `World` Durable Object (`server/worker.js`). Ikkala tomon serverga o'zi qo'ng'iroq qiladi. Kirish uchun Microsoft akkaunt kerakligi o'zgarmadi: tekshiruvni o'yinning o'zi qiladi. Deploy endi `server/wrangler.toml` orqali.
+- `Controls`: "Visudo MQAH" joylashuvi egasining rasmidan (2576x1201) piksel bo'yicha olingan, "Qizil" ko'rinish. ♤ va ¥ nima qilishi noma'lum edi: hozir g'ildirak tepaga va pastga. "Proyeksiya" = M, "Mini xarita" = Z.
+- Logo egasiniki, `desktop/src/tools/logo` da base64 matn; `IconMaker` undan hamma belgilarni yasaydi.
+- "Tez rejim" ga Ksyxis qo'shildi. Versiyalar va protokollar ro'yxati 6 soat ichida qayta so'ralmaydi.
+
+Tekshirildi (Linux, demo, haqiqiy o'yin): kirish kamerasi 1.20.1, 1.21.1, 1.21.11 va 26.4.1 da; to'liq yo'l (menyu, sayyora, olam, chiqish, menyu) 1.21.1 da openbox bilan; haqiqiy LAN olami (1.21.1) `Tunnel` va workerd orqali server ro'yxati so'roviga javob berdi, 8 MB ma'lumot o'zgarmasdan qaytdi. `node --test` 4/4. Android 11 emulyatorida: menyu, olamlar, tugmalar, bulutlar oynasi; o'yin yuklash oxirigacha bordi, olam ichi yana ko'rilmadi (emulyator tezlatishsiz).
+
+Olam ochilish vaqti (server jarayoni boshlanganidan kirishgacha, bitta kompyuter): 1.20.1 da Ksyxis'siz 10.8 va 10.4 s, Ksyxis bilan 6.0 va 6.0 s; 1.21.1 da farq 0.5 s atrofida; 1.21.11 da farq yo'q. Java'ning AppCDS arxivi sinaldi: 23 s dan 1 s foyda, evaziga har versiyaga 127 MB, shuning uchun olinmadi.
+
+**Tekshirilmadi:** ikki o'yinchi uzoqdan birga (akkaunt kerak), server haqiqiy Cloudflare'da, haqiqiy telefon, 1.20 dan eski versiyada kamera, Windows va macOS da oynani yopib turish.
+
 ## Claude, `ai/launcher-core`, 2026-12-26, 0.5.0
 
 - Yangi sahna: `Landscape` (ko'l, torii, sakuralar, qorli tog'), `Voxels` (bloklarni mesh qiladi), `Avatar` (skameykada o'tiradi, Akkaunt oynasida turadi), `Patrick` (jigarrang quyon), `Boxes`. Ismlar figuralar ustida. Sekin qurilmada avval ko'ldagi aks, keyin sahna aniqligi kamayadi (`LauncherApp.ease`).

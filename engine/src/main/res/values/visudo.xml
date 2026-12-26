@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The menu ends in the white of the clouds; the game's window starts in the same color. -->
+    <color name="visudo_clouds">#EDF2FA</color>
+    <style name="VisudoGame" parent="AppTheme">
+        <item name="android:windowBackground">@color/visudo_clouds</item>
+    </style>
+</resources>
