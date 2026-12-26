@@ -20,11 +20,13 @@ public interface Engine {
      * @param java the Java version the game asks for
      * @param memoryMb memory chosen by the player, or 0
      * @param renderer what draws the game; never {@link Renderer#AUTO}
+     * @param endsWithWorld true to close the game when the player leaves the world it was started with
+     * @param resolution percent of the screen's resolution, or 0
      * @param controls the buttons over the game
      * @param arguments arguments of the game; the player's token is among them
      */
     record Start(String game, String json, Path jar, Path logConfig, Path dir, int java, int memoryMb,
-                 Renderer renderer, ControlsFile controls, List<String> arguments) {
+                 Renderer renderer, boolean endsWithWorld, int resolution, ControlsFile controls, List<String> arguments) {
         @Override
         public String toString() {
             // Tokens must never reach a log file.
@@ -39,6 +41,9 @@ public interface Engine {
      */
     record ControlsFile(String name, String json) {
     }
+
+    /** Lines for the options of a version that is started for the first time. */
+    String firstOptions();
 
     /** The newest version of the game known to run well with this engine. */
     String newest();

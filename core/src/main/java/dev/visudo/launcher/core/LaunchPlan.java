@@ -31,6 +31,9 @@ final class LaunchPlan {
     }
 
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{([A-Za-z_]+)\\}");
+    /** What Mojang's launcher gives to versions that do not bring settings of their own: short pauses instead of long ones. */
+    private static final List<String> SMOOTH = List.of("-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:G1NewSizePercent=20",
+            "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M", "-XX:+PerfDisableSharedMem");
     /** The memory limit is the player's setting, so the file's own limits are left out. */
     private static final Set<String> MEMORY_FLAGS = Set.of("-XX:MaxRAMPercentage", "-XX:ErgoHeapSizeLimit");
 
@@ -59,6 +62,9 @@ final class LaunchPlan {
             if (!MEMORY_FLAGS.contains(flag.split("=", 2)[0])) {
                 out.add(flag);
             }
+        }
+        if (!arguments.has("default-user-jvm")) {
+            out.addAll(SMOOTH);
         }
         if (arguments.has("jvm")) {
             out.addAll(expand(Json.arr(arguments, "jvm"), os, features, vars));

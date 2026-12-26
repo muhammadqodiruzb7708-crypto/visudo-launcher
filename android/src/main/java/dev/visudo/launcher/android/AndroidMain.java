@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
@@ -28,6 +29,8 @@ public final class AndroidMain extends AndroidApplication {
 
     private Launcher launcher;
     private volatile Consumer<Path> picked;
+    /** Without it the phone drops calls to everybody in the network, to save power. */
+    private WifiManager.MulticastLock multicast;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -75,6 +78,23 @@ public final class AndroidMain extends AndroidApplication {
                     Toast.makeText(AndroidMain.this, "Bu telefonda fayl tanlash oynasi yo'q", Toast.LENGTH_LONG).show();
                 }
             });
+        }
+
+        @Override
+        public void lan(boolean listening) {
+            if (multicast == null) {
+                WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wifi == null) {
+                    return;
+                }
+                multicast = wifi.createMulticastLock("visudo-lan");
+                multicast.setReferenceCounted(false);
+            }
+            if (listening) {
+                multicast.acquire();
+            } else {
+                multicast.release();
+            }
         }
 
         @Override

@@ -3,15 +3,19 @@ package dev.visudo.launcher.core;
 import java.io.BufferedInputStream;
 import java.io.DataInput;
 import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
-/** Reads the game's own data format. Compounds become maps, lists become lists, the rest plain values. */
+/** Reads and writes the game's own data format. Compounds are maps, lists are lists, the rest plain values. */
 final class Nbt {
     private static final int MAX_DEPTH = 256;
     private static final int MAX_LENGTH = 16 * 1024 * 1024;
@@ -30,6 +34,67 @@ final class Nbt {
         }
         data.readUTF();
         return compound(data, 0);
+    }
+
+    /** Writes the way the game does: compressed, with a nameless compound around everything. */
+    static void write(Path file, Map<String, Object> root) throws IOException {
+        Files.createDirectories(file.getParent());
+        try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(file)))) {
+            out.writeByte(10);
+            out.writeUTF("");
+            put(out, root);
+        }
+    }
+
+    private static int type(Object o) {
+        if (o instanceof Byte) {
+            return 1;
+        } else if (o instanceof Short) {
+            return 2;
+        } else if (o instanceof Integer) {
+            return 3;
+        } else if (o instanceof Long) {
+            return 4;
+        } else if (o instanceof Float) {
+            return 5;
+        } else if (o instanceof Double) {
+            return 6;
+        } else if (o instanceof String) {
+            return 8;
+        } else if (o instanceof List) {
+            return 9;
+        } else if (o instanceof Map) {
+            return 10;
+        }
+        throw new IllegalArgumentException("not an NBT value: " + o);
+    }
+
+    private static void put(DataOutputStream out, Object o) throws IOException {
+        switch (type(o)) {
+            case 1 -> out.writeByte((Byte) o);
+            case 2 -> out.writeShort((Short) o);
+            case 3 -> out.writeInt((Integer) o);
+            case 4 -> out.writeLong((Long) o);
+            case 5 -> out.writeFloat((Float) o);
+            case 6 -> out.writeDouble((Double) o);
+            case 8 -> out.writeUTF((String) o);
+            case 9 -> {
+                List<?> list = (List<?>) o;
+                out.writeByte(list.isEmpty() ? 0 : type(list.get(0)));
+                out.writeInt(list.size());
+                for (Object item : list) {
+                    put(out, item);
+                }
+            }
+            default -> {
+                for (Map.Entry<?, ?> e : ((Map<?, ?>) o).entrySet()) {
+                    out.writeByte(type(e.getValue()));
+                    out.writeUTF((String) e.getKey());
+                    put(out, e.getValue());
+                }
+                out.writeByte(0);
+            }
+        }
     }
 
     private static Map<String, Object> compound(DataInput in, int depth) throws IOException {
