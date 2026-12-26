@@ -38,6 +38,11 @@ final class NewWorldView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.NEW_WORLD;
+    }
+
+    @Override
     Scene.Shot shot() {
         return Scene.Shot.HOME;
     }

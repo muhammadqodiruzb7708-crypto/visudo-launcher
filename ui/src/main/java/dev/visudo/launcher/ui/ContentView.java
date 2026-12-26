@@ -51,6 +51,11 @@ final class ContentView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.MODS;
+    }
+
+    @Override
     Scene.Shot shot() {
         return Scene.Shot.CONTENT;
     }
