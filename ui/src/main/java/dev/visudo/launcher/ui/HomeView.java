@@ -5,6 +5,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import dev.visudo.launcher.core.Account;
 import dev.visudo.launcher.core.BuildInfo;
+import dev.visudo.launcher.core.Visudo;
 
 /** The first screen: a pane of glass on the left, the player on the right. */
 final class HomeView extends View {
@@ -23,6 +24,7 @@ final class HomeView extends View {
     void build(Table root) {
         Theme t = app.theme();
         Account account = app.launcher.accounts().current();
+        Visudo.Profile visudo = app.launcher.visudo().current();
 
         boolean touch = app.platform.touch();
         Table menu = new Table();
@@ -57,14 +59,12 @@ final class HomeView extends View {
         root.pad(touch ? 14 : 20, touch ? 36 : 40, touch ? 8 : 12, touch ? 24 : 22);
         Table top = new Table();
         top.add().growX();
-        if (account == null) {
-            top.add(app.iconButton(Icons.USER, "Akkauntga kirish", t.chipButton, () -> Dialogs.login(app))).height(40);
+        if (account == null && visudo == null) {
+            top.add(app.iconButton(Icons.USER, "Akkauntga kirish", t.chipButton, () -> app.open(new AccountView(app)))).height(40);
         } else {
-            Table name = new Table();
-            name.setBackground(t.chip);
-            name.add(app.sign(Icons.USER, t.icon, Theme.ACCENT)).padRight(8);
-            name.add(app.label(account.name(), t.button, Theme.TEXT));
-            top.add(name).height(40);
+            // The game knows the player by the Minecraft name, so that one comes first.
+            top.add(app.iconButton(Icons.USER, account != null ? account.name() : visudo.name(), t.chipButton,
+                    () -> app.open(new AccountView(app)))).height(40);
         }
         if (!touch) {
             // A phone app is left with the phone's own gesture.
