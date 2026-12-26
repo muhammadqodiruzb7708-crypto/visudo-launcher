@@ -6,11 +6,15 @@ Minecraft: Java Edition uchun bepul launcher. Java 17+, libGDX. Windows, Linux, 
 
 ## Nima qiladi
 
-- **Bosh menyu**: sodda menyu, yonida o'yinchining 3D personaji. Sahna soatga qarab o'zgaradi (tong, kun, shom, tun). Akkauntga kirilsa, personaj o'yinchining o'z skinini kiyadi.
+- **Bosh menyu**: ko'l bo'yida, qorli tog' va sakuralar oldida o'yinchi quyoni Patrickni silab o'tiradi. Sahna soatga qarab o'zgaradi (tong, kun, shom, tun), personaj o'yinchining skinini kiyadi.
+- **To'g'ridan-to'g'ri kirish**: "Davom etish", "Yangi olam" va "Serverga kirish" Minecraft menyusini ochmasdan ichkariga kiritadi, olamdan chiqilganda launcher qaytadi (1.20 va yangi versiyalar).
 - **Barcha versiyalar**: Mojang ro'yxatidan. Kerakli Java ham o'zi yuklanadi.
 - **Yakka o'yin**: har bir dunyo yonida uning versiyasi turadi va u o'sha versiyada to'g'ridan-to'g'ri ochiladi (1.20 dan eski versiyalar o'z menyusida ochiladi). Yangiroq versiya tanlansa, dunyoning **nusxasi** ochiladi, aslisi o'zgarmaydi. Eskiroq versiya taklif qilinmaydi, chunki u dunyoni buzadi. Rasmiy launcherdagi dunyolar ham ko'rinadi.
+- **LAN**: bir tarmoqdagi do'st olamini LAN'ga ochsa, u launcherda o'zi chiqadi.
 - **Serverlar**: launcher serverdan versiyasini so'raydi, o'sha versiyani yuklaydi va kiritadi. Versiyani qo'lda ham belgilash mumkin.
 - **Modlar, resurspaklar, shaderlar**: Modrinth'dan qidirish va o'rnatish, kerakli qo'shimcha modlari bilan. Fabric, Quilt, NeoForge va Forge; yuklovchi almashtirilsa, eski modlar o'chmaydi, chetga olib qo'yiladi. Yangilanishlar bir tugma bilan o'rnatiladi va qaytariladi. Boshqa saytdan olingan `.jar`/`.zip` fayl oynaga sudrab tashlanadi, telefonda "Fayldan qo'shish" tugmasi bor. Resurspak o'yin ochiq turganda ham qo'shiladi.
+- **Tezlik**: "Tez rejim" har bir versiyaga tezlashtiruvchi modlarni o'zi qo'yadi, grafika to'plamlari bor.
+- **Tayyor to'plamlar**: Tez, Qulay, Chiroyli, Do'stlar bilan. O'rnatilgan modlarni boshqa versiyaga bir tugma bilan ko'chirish mumkin.
 - **Akkaunt**: Microsoft (to'liq o'yin), Visudo (o'z ismi va skini) va offline (avval tekshirilgan akkaunt bilan internetsiz).
 - **O'z skini**: PNG tanlanadi, menyudagi personaj uni kiyadi, o'yinda [CustomSkinLoader](https://modrinth.com/mod/customskinloader) modi orqali ko'rinadi. Visudo serveri ulansa, shu launcherdan kirgan boshqa o'yinchilar ham ko'radi.
 - **Telefon tugmalari**: 7 xil joylashuv, 6 xil ko'rinish, o'lcham va quyuqlik. O'yin ichida har bir tugmani alohida o'zgartirsa ham bo'ladi.

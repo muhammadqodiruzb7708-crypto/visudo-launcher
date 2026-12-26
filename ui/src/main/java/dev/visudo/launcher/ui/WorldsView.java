@@ -38,20 +38,25 @@ final class WorldsView extends View {
     }
 
     @Override
+    View fresh() {
+        return new WorldsView(app);
+    }
+
+    @Override
     void build(Table root) {
         Theme t = app.theme();
-        Table head = app.header(root, "Yakka o'yin");
-        head.add(app.iconButton(Icons.PLUS, "Yangi dunyo", t.primary, this::create)).width(190).height(44);
+        Table head = app.header(root, "Olamlar");
+        head.add(app.iconButton(Icons.PLUS, "Yangi olam", t.primary, () -> app.open(new NewWorldView(app)))).width(180).height(44);
 
         Table list = new Table();
         list.top();
         if (problem != null) {
             list.add(app.wrapped(problem, t.body, Theme.BAD)).growX().pad(30);
         } else if (worlds == null) {
-            list.add(app.label("Dunyolar o'qilmoqda...", t.body, Theme.MUTED)).pad(30);
+            list.add(app.label("Olamlar o'qilmoqda...", t.body, Theme.MUTED)).pad(30);
             load();
         } else if (worlds.isEmpty()) {
-            list.add(app.wrapped("Hozircha dunyo yo'q. \"Yangi dunyo\" tugmasini bosing va versiyani tanlang.", t.body, Theme.MUTED)).growX().pad(30);
+            list.add(app.wrapped("Hozircha olam yo'q. \"Yangi olam\" tugmasini bosing.", t.body, Theme.MUTED)).growX().pad(30);
         } else {
             for (World w : worlds) {
                 list.add(row(w)).growX().padBottom(8).padRight(10).row();
@@ -86,7 +91,7 @@ final class WorldsView extends View {
         boolean newer = w.version() != null && !w.version().equals(version);
         TextButton chip = app.button(version == null ? "Versiya?" : newer ? w.version() + " > " + version : version, t.chipButton, () -> pick(w));
         row.add(chip).height(38).minWidth(96).padLeft(10);
-        row.add(app.button("O'ynash", t.primary, () -> open(w, version))).width(130).height(44).padLeft(8);
+        row.add(app.button("Kirish", t.primary, () -> open(w, version))).width(130).height(44).padLeft(8);
         return row;
     }
 
@@ -119,7 +124,7 @@ final class WorldsView extends View {
     }
 
     private void pick(World w) {
-        Dialogs.version(app, w.version() == null ? "Bu dunyo qaysi versiyada?" : "Qaysi versiyada ochilsin?", null,
+        Dialogs.version(app, w.version() == null ? "Bu olam qaysi versiyada?" : "Qaysi versiyada ochilsin?", null,
                 () -> app.launcher.choicesFor(w), v -> {
                     chosen.put(w.dir().toString(), v);
                     app.rebuild();
@@ -132,8 +137,8 @@ final class WorldsView extends View {
             return;
         }
         if (w.version() != null && !w.version().equals(version)) {
-            Dialogs.confirm(app, "Yangi versiyada ochish", "Dunyoning nusxasi " + version + " da ochiladi. "
-                    + w.version() + " dagi asl dunyo o'z joyida, o'zgarmasdan qoladi.", "Nusxasini ochish", () -> start(w, version));
+            Dialogs.confirm(app, "Yangi versiyada ochish", "Olamning nusxasi " + version + " da ochiladi. "
+                    + w.version() + " dagi asl olam o'z joyida, o'zgarmasdan qoladi.", "Nusxasini ochish", () -> start(w, version));
         } else {
             start(w, version);
         }
@@ -141,11 +146,6 @@ final class WorldsView extends View {
 
     private void start(World w, String version) {
         Dialogs.start(app, p -> app.launcher.openWorld(w, version, p));
-    }
-
-    private void create() {
-        Dialogs.version(app, "Yangi dunyo versiyasi", null, app.launcher::choices, v ->
-                Dialogs.start(app, p -> app.launcher.play(v, p)));
     }
 
     static String when(long time) {

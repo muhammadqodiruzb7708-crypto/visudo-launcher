@@ -6,13 +6,17 @@ import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
+import dev.visudo.launcher.core.Launcher;
 import dev.visudo.launcher.core.Loader;
 import dev.visudo.launcher.core.Modrinth;
+import dev.visudo.launcher.core.Pack;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /** Mods, resource packs and shaders: from Modrinth, or a file dropped onto the window. */
@@ -20,8 +24,10 @@ final class ContentView extends View {
     private static final int PAGE = 20;
 
     private String version;
-    /** Null = the list of what is installed. */
-    private Modrinth.Kind kind = Modrinth.Kind.MOD;
+    /** The first tab: ready sets of mods. */
+    private boolean packs = true;
+    /** Null = the list of what is installed, or the ready sets. */
+    private Modrinth.Kind kind;
     private String query = "";
     private final List<Modrinth.Project> found = new ArrayList<>();
     private int total = -1;
@@ -64,13 +70,14 @@ final class ContentView extends View {
         }
 
         Table tabs = new Table();
+        packsTab(tabs);
         tab(tabs, "Modlar", Modrinth.Kind.MOD);
         tab(tabs, "Resurspaklar", Modrinth.Kind.RESOURCE_PACK);
         tab(tabs, "Shaderlar", Modrinth.Kind.SHADER);
         tab(tabs, "O'rnatilgan" + (installed.isEmpty() ? "" : " (" + installed.size() + ")"), null);
         if (kind != null) {
             TextField search = new TextField(query, t.field);
-            search.setMessageText("Modrinth'dan qidirish, keyin Enter");
+            search.setMessageText("Qidirish");
             search.addListener(new InputListener() {
                 @Override
                 public boolean keyDown(InputEvent event, int key) {
@@ -88,7 +95,7 @@ final class ContentView extends View {
             tabs.add().growX();
         }
         root.add(tabs).growX().padBottom(10).row();
-        if (kind == null && (undo > 0 || !installed.isEmpty())) {
+        if (kind == null && !packs && (undo > 0 || !installed.isEmpty())) {
             Table line = new Table();
             line.add().growX();
             updateButtons(line);
@@ -99,6 +106,8 @@ final class ContentView extends View {
         list.top();
         if (problem != null) {
             list.add(app.wrapped(problem, t.body, Theme.BAD)).growX().pad(30);
+        } else if (packs) {
+            packRows(list);
         } else if (kind == null) {
             installedRows(list);
         } else if (total < 0) {
@@ -131,12 +140,90 @@ final class ContentView extends View {
 
     private void tab(Table tabs, String text, Modrinth.Kind which) {
         TextButton b = app.button(text, app.theme().tab, () -> {
+            packs = false;
             kind = which;
             refresh();
         });
         b.setProgrammaticChangeEvents(false);
-        b.setChecked(kind == which);
+        b.setChecked(!packs && kind == which);
         tabs.add(b).height(42).padRight(6);
+    }
+
+    private void packsTab(Table tabs) {
+        TextButton b = app.button("Tayyor", app.theme().tab, () -> {
+            packs = true;
+            kind = null;
+            refresh();
+        });
+        b.setProgrammaticChangeEvents(false);
+        b.setChecked(packs);
+        tabs.add(b).height(42).padRight(6);
+    }
+
+    private static String sign(Pack pack) {
+        return switch (pack) {
+            case FAST -> Icons.FAST;
+            case COMFORT -> Icons.COMFORT;
+            case BEAUTY -> Icons.BEAUTY;
+            case FRIENDS -> Icons.FRIENDS;
+        };
+    }
+
+    /** Sets that go together, each with one button. */
+    private void packRows(Table list) {
+        Theme t = app.theme();
+        boolean phone = app.launcher.onPhone();
+        for (Pack pack : Pack.values()) {
+            Table row = new Table();
+            row.setBackground(t.card);
+            row.add(app.sign(sign(pack), t.iconBig, Theme.ACCENT)).width(44).padLeft(4).padRight(12);
+            Table text = new Table();
+            text.add(app.label(pack.title(), t.name, Theme.TEXT)).left().row();
+            text.add(app.wrapped(pack.text(), t.small, Theme.TEXT)).growX().left().row();
+            text.add(app.wrapped(pack.names(phone), t.small, Theme.MUTED)).growX().left();
+            row.add(text).growX().minWidth(0);
+            int have = pack.have(installed, phone);
+            int all = pack.size(phone);
+            if (have > 0) {
+                row.add(app.label(have + "/" + all, t.body, new Color(Theme.GOOD))).padLeft(10);
+            }
+            row.add(app.button(have == all ? "Bor" : have > 0 ? "To'ldirish" : "O'rnatish", have > 0 ? t.normal : t.primary, () -> {
+                if (have < all && version != null) {
+                    install(pack);
+                }
+            })).width(140).height(44).padLeft(10);
+            list.add(row).growX().padBottom(8).padRight(10).row();
+        }
+    }
+
+    private void install(Pack pack) {
+        String to = version;
+        Dialogs.busy(app, pack.title(), p -> app.launcher.install(pack, to, p), missing -> {
+            refresh();
+            app.say(missing.isEmpty() ? pack.title() + " to'plami tayyor." : pack.title() + " qo'shildi. " + to + " uchun hali chiqmagan: "
+                    + String.join(", ", missing) + ".", missing.isEmpty() ? Theme.GOOD : Theme.GOLD);
+        });
+    }
+
+    /** Takes everything installed along to another version. The list shows first how much of it exists there. */
+    private void takeAlong() {
+        String from = version;
+        app.jobs.run(() -> app.launcher.fits(from), fits -> {
+            Map<String, String> byLine = new LinkedHashMap<>();
+            for (Launcher.Fit f : fits) {
+                byLine.put(f.version() + "   ·   " + f.works() + "/" + f.all() + " mos", f.version());
+            }
+            Dialogs.version(app, "Qaysi versiyaga ko'chirilsin?", null, () -> List.copyOf(byLine.keySet()), line -> {
+                String to = byLine.get(line);
+                Dialogs.busy(app, to + " ga ko'chirilmoqda", p -> app.launcher.takeAlong(from, to, p), missing -> {
+                    version = to;
+                    updates = null;
+                    refresh();
+                    app.say(missing.isEmpty() ? "Hammasi " + to + " ga ko'chirildi." : to + " uchun topilmadi: " + String.join(", ", missing) + ".",
+                            missing.isEmpty() ? Theme.GOOD : Theme.GOLD);
+                });
+            });
+        }, app::fail);
     }
 
     private void chooseLoader() {
@@ -172,6 +259,7 @@ final class ContentView extends View {
         if (installed.isEmpty()) {
             return;
         }
+        to.add(app.iconButton(Icons.COPY, "Boshqa versiyaga ko'chirish", t.normal, this::takeAlong)).height(42).padRight(6);
         if (updates == null || updates.isEmpty()) {
             to.add(app.button(checking ? "Tekshirilmoqda..." : updates == null ? "Yangilanish bormi?" : "Hammasi yangi", t.normal, this::check)).height(42);
         } else {
@@ -253,7 +341,6 @@ final class ContentView extends View {
                         return app.launcher.installed(version);
                     }, now -> {
                         installed = now;
-                        updates = null;
                         updates = null;
                         app.rebuild();
                     }, app::fail)))).height(40).padLeft(12);

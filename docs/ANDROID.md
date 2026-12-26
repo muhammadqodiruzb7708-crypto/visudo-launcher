@@ -19,6 +19,10 @@ O'yin telefonda [Amethyst-Android](https://github.com/AngelAuraMC/Amethyst-Andro
 
 Sozlamalar > Tugmalar: joylashuv (Joystik, Klassik, Bedrock uslubi, PvP, Qurilish, Chapaqay, Kam tugma), ko'rinish, o'lcham va quyuqlik. Har bir tugmani alohida o'zgartirish: o'yinda "Ko'proq" > "Sozlash" > "Tugmalarni o'zgartirish", tugagach yuqoridagi belgi orqali saqlang.
 
+## Tezlik
+
+Sozlamalar > Tasvir aniqligi FPS ga eng ko'p ta'sir qiladi, keyin "O'yin ko'rinishi: Eng tez". "Tez rejim" telefonda Lithium, FerriteCore va Entity Culling qo'yadi.
+
 ## Muammo bo'lsa
 
 Sozlamalar > "Jurnalni yuborish": oxirgi o'yin jurnali istalgan ilova orqali yuboriladi. Tokenlar undan o'chiriladi. Qora ekran yoki yopilib qolishda avval Sozlamalar > "Grafika" ni almashtirib ko'ring.

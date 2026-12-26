@@ -23,7 +23,7 @@ final class AccountView extends View {
 
     @Override
     Scene.Shot shot() {
-        return Scene.Shot.HOME;
+        return Scene.Shot.ACCOUNT;
     }
 
     /** The figure shows the skin that is being chosen. */

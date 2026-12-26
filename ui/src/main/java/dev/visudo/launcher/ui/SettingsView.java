@@ -9,6 +9,8 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import dev.visudo.launcher.core.Account;
+import dev.visudo.launcher.core.Graphics;
+import dev.visudo.launcher.core.Pack;
 import dev.visudo.launcher.core.Renderer;
 import dev.visudo.launcher.core.Settings;
 import dev.visudo.launcher.core.Visudo;
@@ -34,6 +36,7 @@ final class SettingsView extends View {
         Table list = new Table();
         list.top().left();
 
+        speed(list, s);
         memory(list, s);
         if (app.platform.touch()) {
             phone(list, s);
@@ -60,6 +63,40 @@ final class SettingsView extends View {
         account.add(app.button("Ochish", a == null && v == null ? t.primary : t.normal, () -> app.open(new AccountView(app))))
                 .width(130).height(42).left().expandX();
         root.add(app.scroll(list)).grow();
+    }
+
+    private void speed(Table list, Settings s) {
+        Theme t = app.theme();
+        boolean touch = app.platform.touch();
+        Table fast = card(list, "Tez rejim", "O'yinni tezlashtiradigan modlar har bir versiyaga bir marta o'zi qo'yiladi: " + Pack.FAST.names(touch)
+                + ". Modsiz versiyaga Fabric ham qo'shiladi.");
+        fast.add(toggle(s.fast, () -> {
+            s.fast = !s.fast;
+            Dialogs.save(app);
+            app.rebuild();
+        })).width(130).height(40).left().expandX();
+
+        Table looks = card(list, "O'yin ko'rinishi", "\"Eng tez\" FPS ni ko'taradi, \"Chiroyli\" uzoqroqni ko'rsatadi. Keyin o'yin ichida ham o'zgartira olasiz.");
+        for (Graphics g : Graphics.values()) {
+            looks.add(app.button(g.title(), g == s.graphics ? t.primary : t.line, () -> {
+                s.graphics = g;
+                Dialogs.save(app);
+                app.rebuild();
+            })).height(40).left().padRight(6);
+        }
+        looks.add().growX();
+
+        if (touch) {
+            Table sharp = card(list, "Tasvir aniqligi", "O'yin sekin ishlasa, kamaytiring: FPS ga eng ko'p shu ta'sir qiladi.");
+            for (int r : new int[] {0, 35, 50, 75, 100}) {
+                sharp.add(app.button(r == 0 ? "Avto" : r + "%", r == s.resolution ? t.primary : t.line, () -> {
+                    s.resolution = r;
+                    Dialogs.save(app);
+                    app.rebuild();
+                })).height(40).minWidth(84).left().padRight(6);
+            }
+            sharp.add().growX();
+        }
     }
 
     private void memory(Table list, Settings s) {
@@ -136,8 +173,8 @@ final class SettingsView extends View {
         Table card = new Table();
         card.setBackground(t.card);
         card.left();
-        card.add(app.label(title, t.button, Theme.TEXT)).left().colspan(3).row();
-        card.add(app.wrapped(text, t.small, Theme.MUTED)).growX().left().colspan(3).padBottom(8).row();
+        card.add(app.label(title, t.button, Theme.TEXT)).left().colspan(6).row();
+        card.add(app.wrapped(text, t.small, Theme.MUTED)).growX().left().colspan(6).padBottom(8).row();
         list.add(card).growX().padBottom(8).padRight(10).row();
         return card;
     }
