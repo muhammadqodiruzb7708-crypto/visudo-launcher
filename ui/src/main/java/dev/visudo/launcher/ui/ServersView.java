@@ -37,6 +37,11 @@ final class ServersView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.SERVERS;
+    }
+
+    @Override
     void closed() {
         listening = false;
         app.platform.lan(false);

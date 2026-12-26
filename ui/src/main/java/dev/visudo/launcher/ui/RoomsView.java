@@ -28,6 +28,11 @@ final class RoomsView extends View {
     }
 
     @Override
+    Ambience.Place place() {
+        return Ambience.Place.ROOMS;
+    }
+
+    @Override
     Scene.Shot shot() {
         return Scene.Shot.SERVERS;
     }

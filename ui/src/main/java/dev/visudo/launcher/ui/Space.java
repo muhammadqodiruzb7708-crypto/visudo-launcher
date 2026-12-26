@@ -161,6 +161,8 @@ final class Space implements Glass.Backdrop, Disposable {
     private static final int RING = 96;
     /** Zenith, horizon, daylight and the rest, in the order of the scene's own table: deep space. */
     private static final float[] DARK = {0.010f, 0.013f, 0.034f, 0.030f, 0.024f, 0.056f, 0, 0, 0, 2, 0};
+    /** From here the hole looks smaller. */
+    private static final float GROWN = 0.62f;
     private static final Vector3 UP = new Vector3(0, 1, 0);
 
     private final Sky sky;
@@ -227,6 +229,20 @@ final class Space implements Glass.Backdrop, Disposable {
 
     int chosen() {
         return chosen;
+    }
+
+    /** The planet that is looked at, or null. */
+    Planet near() {
+        return chosen >= 0 && chosen < planets.size() ? planets.get(chosen) : null;
+    }
+
+    /** Somebody tapped here (-1..1); the hole hangs behind everything else. */
+    Scene.Touched tap(float x, float y) {
+        if (chosen < 0 && hit(x, y) < 0 && Sky.hit(camera, x, y, GROWN)) {
+            sky.ripple();
+            return Scene.Touched.HOLE;
+        }
+        return Scene.Touched.NOTHING;
     }
 
     /** One planet alone, already being flown to. */
@@ -375,7 +391,7 @@ final class Space implements Glass.Backdrop, Disposable {
         gl.glDisable(GL20.GL_DEPTH_TEST);
         gl.glDisable(GL20.GL_CULL_FACE);
         gl.glDisable(GL20.GL_BLEND);
-        sky.draw(camera.invProjectionView, DARK, time, 0.55f, 0.62f);
+        sky.draw(camera.invProjectionView, DARK, time, 0.55f, GROWN);
         gl.glEnable(GL20.GL_BLEND);
         gl.glBlendFunc(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
         for (int i = 0; i < planets.size(); i++) {
