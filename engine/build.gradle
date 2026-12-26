@@ -216,34 +216,7 @@ abstract class PrepareEngine extends DefaultTask {
         pick(apk, 'assets/', assetsDir.get().asFile, ['components/caciocavallo/**', 'components/caciocavallo17/**', 'components/lwjgl3/**',
                 'components/methods_injector_agent/**', 'components/security/**', 'default.json', 'resolv.conf', 'options.txt', 'licenses/**']
                 + abis.collect { "components/*-natives/$it/**".toString() })
-        controls(new File(assetsDir.get().asFile, 'default.json'))
         pick(apk, 'lib/', jniDir.get().asFile, abis.collect { "$it/**".toString() })
-    }
-
-    /** The buttons over the game: the same places, but glass and in Uzbek. */
-    private static void controls(File file) {
-        def words = ['Jump': 'Sakrash', 'Off\nHand': 'Chap\nqo\'l', 'Offhand': 'Chap qo\'l', 'Menu': 'Menyu', 'Crouch': 'Egilish',
-                     'Right\nClick': 'Qo\'yish', 'Left\nClick': 'Urish', 'Middle\nClick': 'Tanlash', 'Inv.': 'Sumka', 'Sprint': 'Yugurish',
-                     'Hide\nGUI': 'Yashirish', 'Pause': 'Pauza', 'Inventory': 'Inventar', 'Exit\nMenu': 'Chiqish', 'CTRL': 'Ctrl',
-                     'Third\nPerson': 'Ko\'rinish', 'Debug\nMenu': 'F3', 'Mouse\nToggle': 'Sichqon', 'Chat': 'Chat', 'Keyboard': 'Klaviatura',
-                     'HUD\nToggle': 'HUD', 'Drop\nItem': 'Tashlash', 'Player\nList': 'O\'yinchilar', 'More': 'Ko\'proq',
-                     'Welcome to the Editor.\nTap a button to see what you can do!\nTap the gear at the top to see more options.':
-                             'Tugmani bosib, uni o\'zgartiring.\nYuqoridagi belgi boshqa amallarni ochadi.']
-        def layout = new groovy.json.JsonSlurper().parse(file)
-        def glass = { button ->
-            button.name = words.getOrDefault(button.name, button.name)
-            button.bgColor = 0x2EFFFFFF
-            button.strokeColor = (int) 0x8CFFFFFFL
-            button.strokeWidth = 1
-        }
-        layout.mControlDataList.each(glass)
-        // In the game's menus a tap is the click itself; these would only cover the menu's own buttons.
-        layout.mControlDataList.findAll { it.name in ['Urish', 'Tanlash', 'Ctrl'] }.each { it.displayInMenu = false }
-        layout.mDrawerDataList.each { drawer ->
-            glass(drawer.properties)
-            drawer.buttonProperties.each(glass)
-        }
-        file.setText(groovy.json.JsonOutput.toJson(layout), 'UTF-8')
     }
 
     private void pick(FileTree apk, String prefix, File to, List<String> patterns) {

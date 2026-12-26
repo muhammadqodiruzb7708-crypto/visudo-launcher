@@ -379,6 +379,33 @@ index dbec8e0..9e1336d 100644
      public static String getSelectedVanillaMcVer(){
          String selectedProfile = LauncherPreferences.DEFAULT_PREF.getString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, "");
          MinecraftProfile selected = LauncherProfiles.mainProfileJson.profiles.get(selectedProfile);
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/buttons/ControlButton.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/buttons/ControlButton.java
+index 54f21b2..d24f2fc 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/buttons/ControlButton.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/customcontrols/buttons/ControlButton.java
+@@ -82,6 +82,22 @@ public class ControlButton extends TextView implements ControlInterface {
+         }
+ 
+         setText(properties.name);
++        fitText(properties);
++    }
++
++    /** Visudo: writes smaller where the longest word would not fit, instead of breaking it in two. */
++    private void fitText(ControlData properties) {
++        setTextSize(14);
++        String text = getTransformationMethod() == null ? properties.name
++                : getTransformationMethod().getTransformation(properties.name, this).toString();
++        float widest = 0;
++        for (String word : text.split("\\s")) {
++            widest = Math.max(widest, getPaint().measureText(word));
++        }
++        float room = properties.getWidth() - getPaddingLeft() - getPaddingRight() - 2;
++        if (widest > room && room > 0) {
++            setTextSize(Math.max(7, 14 * room / widest));
++        }
+     }
+ 
+     @Override
 diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/AsyncAssetManager.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/AsyncAssetManager.java
 index d251ab4..54b929d 100644
 --- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/AsyncAssetManager.java

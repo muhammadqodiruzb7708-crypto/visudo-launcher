@@ -81,6 +81,11 @@ public final class Engine {
         return new File(Tools.DIR_GAME_NEW);
     }
 
+    /** A layout file of the buttons. */
+    public static File controls(String name) {
+        return new File(Tools.CTRLMAP_PATH, name);
+    }
+
     /** The version file the engine reads. */
     public static File versionFile() {
         return new File(runDir(), GameStart.VERSION + "/" + GameStart.VERSION + ".json");

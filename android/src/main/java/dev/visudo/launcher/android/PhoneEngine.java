@@ -71,8 +71,13 @@ final class PhoneEngine implements Engine {
         if (!Files.exists(options)) {
             Files.write(options, FIRST_OPTIONS.getBytes(StandardCharsets.UTF_8));
         }
+        Path controls = net.kdt.pojavlaunch.Engine.controls(start.controls().name()).toPath();
+        if (!Files.exists(controls)) {
+            Files.createDirectories(controls.getParent());
+            Files.write(controls, start.controls().json().getBytes(StandardCharsets.UTF_8));
+        }
         GameStart game = new GameStart(start.dir().toString(), start.jar().toString(),
-                net.kdt.pojavlaunch.Engine.javaFor(start.java()), start.memoryMb(), name(start.renderer()),
+                net.kdt.pojavlaunch.Engine.javaFor(start.java()), start.memoryMb(), name(start.renderer()), controls.toString(),
                 start.arguments().toArray(new String[0]));
         long now = System.currentTimeMillis();
         activity.runOnUiThread(() -> net.kdt.pojavlaunch.Engine.start(activity, game));

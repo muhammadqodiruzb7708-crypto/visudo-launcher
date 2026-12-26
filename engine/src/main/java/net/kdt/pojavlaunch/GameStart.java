@@ -16,6 +16,7 @@ public final class GameStart {
     private static final String JAVA = "visudo.java";
     private static final String MEMORY = "visudo.memory";
     private static final String RENDERER = "visudo.renderer";
+    private static final String CONTROLS = "visudo.controls";
     private static final String ARGUMENTS = "visudo.arguments";
 
     final String dir;
@@ -23,6 +24,7 @@ public final class GameStart {
     final int java;
     final int memoryMb;
     final String renderer;
+    final String controls;
     final String[] arguments;
 
     /**
@@ -31,20 +33,22 @@ public final class GameStart {
      * @param java major version of the Java to use, installed before by {@link Engine#installJava}
      * @param memoryMb memory for the game, or 0 to decide from the size of the phone's memory
      * @param renderer name of the graphics library, or null for the usual one
+     * @param controls layout file of the buttons
      * @param arguments arguments of the game; they hold the player's token, so they must never reach a file or the log
      */
-    public GameStart(String dir, String jar, int java, int memoryMb, String renderer, String[] arguments) {
+    public GameStart(String dir, String jar, int java, int memoryMb, String renderer, String controls, String[] arguments) {
         this.dir = dir;
         this.jar = jar;
         this.java = java;
         this.memoryMb = memoryMb;
         this.renderer = renderer;
+        this.controls = controls;
         this.arguments = arguments;
     }
 
     static GameStart from(Intent i) {
         return new GameStart(i.getStringExtra(DIR), i.getStringExtra(JAR), i.getIntExtra(JAVA, 8),
-                i.getIntExtra(MEMORY, 0), i.getStringExtra(RENDERER), i.getStringArrayExtra(ARGUMENTS));
+                i.getIntExtra(MEMORY, 0), i.getStringExtra(RENDERER), i.getStringExtra(CONTROLS), i.getStringArrayExtra(ARGUMENTS));
     }
 
     Intent intent(Context context) {
@@ -55,6 +59,7 @@ public final class GameStart {
                 .putExtra(JAVA, java)
                 .putExtra(MEMORY, memoryMb)
                 .putExtra(RENDERER, renderer)
+                .putExtra(CONTROLS, controls)
                 .putExtra(ARGUMENTS, arguments);
     }
 }

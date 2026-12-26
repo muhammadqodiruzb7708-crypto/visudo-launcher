@@ -2,6 +2,20 @@
 
 Yangi yozuv tepaga qo'shiladi.
 
+## Claude, `ai/launcher-core`, 2026-12-26, 0.4.0
+
+- Akkaunt oynasi (`AccountView`): Microsoft, Visudo, Offline. Offline faqat avval tekshirilgan Microsoft akkaunt bilan to'liq o'yinni ochadi; sinov yig'masida u rasmiy demoni ochadi. Demoda o'yinchi nomi Visudo nomidan olinadi.
+- Visudo profili (`Visudo`): ism va skin, serversiz ham ishlaydi. O'yinda `SkinMod` CustomSkinLoader'ni (GPL-3.0, Modrinth'dan yuklanadi, kodi olinmagan) o'rnatadi va sozlaydi; modsiz versiyaga avval Fabric qo'yiladi. Xato bo'lsa o'yin skinsiz ochiladi va sababi aytiladi. 1.13 dan eski versiyada demo bilan ishlatilmaydi: u yerda mod yuklovchi demoni o'chirib qo'yadi.
+- Skin serveri (`server`): Cloudflare Worker + D1, `docs/VISUDO-SERVER.md`. Skin faqat Mojang tasdiqlagan Minecraft nomida ko'rsatiladi.
+- Telefon tugmalari (`Controls`, `ControlsView`): 7 joylashuv, 6 ko'rinish, o'lcham, quyuqlik. Har bir tanlov `controlmap` da alohida fayl, o'yin ichidagi o'zgarishlar saqlanadi. Uzun so'z tugmaga sig'adigan qilib kichraytiriladi (patch).
+- Yozuv maydoni bor oynalar telefonda tepada ochiladi: klaviatura ularni yopib qo'yardi.
+
+Tekshirildi: Linux'da haqiqiy 1.21.11 (skin mahalliy sinov serveridan) va 1.16.5 (skin fayldan), ikkalasida o'yinchi skin bilan ko'rindi. Server: `node --test` va Cloudflare'ning o'z muhiti (workerd). Android 11 emulyatorida: profil ochish, skin faylini tanlash, tugma tanlash, tugmalar o'yin ustida va tahrir oynasida, Fabric + CustomSkinLoader bilan 1.21.1 ning bosh menyusi.
+
+**Tekshirilmadi:** server haqiqiy Cloudflare'da va haqiqiy Mojang tasdig'i bilan (Microsoft login kerak, sinovda Mojang o'rnida soxta javob turgan), ikki o'yinchi bir serverda bir-birini ko'rishi, haqiqiy telefon, telefonda dunyo ichida tugmalar bilan o'ynash.
+
+Eslatma: x86_64 emulyatorida (tezlatishsiz) Java'ning SSE4.2 buyruqlari xato natija beradi, Fabric bilan o'yin "no !/ found in url spec" deb yiqiladi. Bu emulyatorning xatosi; sinash uchun `javaArgs` sozlamasiga `-XX:-UseSSE42Intrinsics` yoziladi.
+
 ## Claude, `ai/launcher-core`, 2026-12-26, 0.3.0
 
 - Android'da o'yinning o'zi ochiladi. Yangi `engine` moduli: Amethyst-Android 1.1.7 (LGPL-3.0) yig'ish paytida olinadi, unga `engine/patches` qo'llanadi. `core` dagi `Engine` interfeysi, `android` dagi `PhoneEngine`.
