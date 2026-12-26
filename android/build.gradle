@@ -29,7 +29,7 @@ android {
         minSdk = 26
         // What the engine is made for; Android gives newer apps rules it does not know yet.
         targetSdk = 34
-        versionCode = 9
+        versionCode = 10
         ndk {
             abiFilters.addAll(abis)
         }

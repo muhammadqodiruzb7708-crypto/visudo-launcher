@@ -12,6 +12,11 @@ public interface GameSession {
 
     boolean running();
 
+    /** True when the player has left and the game only saves and ends behind the scenes. */
+    default boolean leaving() {
+        return false;
+    }
+
     /** How far the game has come on its way into the world; null where it opens over the launcher and shows that itself. */
     default Arrival arrival() {
         return null;

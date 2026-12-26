@@ -43,5 +43,10 @@ class ArrivalTest {
         assertEquals(2222, a.port());
         a.read("Started serving on 99999");
         assertEquals(0, a.port());
+        a.read("[12:30:01] [Render thread/INFO]: [System] [CHAT] <Vali> [STDOUT]: [Visudo] leaving the world");
+        a.read("    <log4j:Message><![CDATA[<Vali> [Visudo] leaving the world]]></log4j:Message>");
+        assertFalse(a.left());
+        a.read("    <log4j:Message><![CDATA[[STDOUT]: [Visudo] leaving the world]]></log4j:Message>");
+        assertTrue(a.left());
     }
 }

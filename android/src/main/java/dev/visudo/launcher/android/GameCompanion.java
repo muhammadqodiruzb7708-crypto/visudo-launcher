@@ -34,9 +34,15 @@ public final class GameCompanion implements Companion {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Arrival arrival = new Arrival();
     private Tunnel tunnel;
+    /** The game writes this in every version when the player leaves their world. */
+    private static final String SAVING = "Stopping singleplayer server as player logged out";
+    private volatile Activity screen;
+    private volatile boolean gone;
+    private boolean covered;
 
     @Override
     public void opened(Activity screen, String text) {
+        this.screen = screen;
         Note note = new Gson().fromJson(text, Note.class);
         if (note.title() != null) {
             new CloudsView(screen, note.title(), note.version(), arrival).show();
@@ -78,6 +84,12 @@ public final class GameCompanion implements Companion {
     public void log(String text) {
         for (String line : text.split("\n")) {
             arrival.read(line);
+            gone |= line.contains(SAVING);
+        }
+        if ((gone || arrival.left()) && !covered && screen != null) {
+            // Neither the game's saving screen nor its menu is of any interest now.
+            covered = true;
+            main.post(() -> new LeavingView(screen).show());
         }
         if (tunnel != null && arrival.port() > 0) {
             tunnel.open(arrival.port());

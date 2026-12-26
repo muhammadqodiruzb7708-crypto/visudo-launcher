@@ -16,6 +16,8 @@
 - Do'stlar ulanadigan port faqat o'yinning o'z jurnal satridan olinadi (`Arrival.SERVING`): chatdagi matn uni o'zgartira olmasligi kerak.
 - Do'stdan kelgan to'plam havolasi ishonchsiz: undan faqat versiya, yuklovchi nomi va Modrinth raqamlari olinadi, nom va fayl manzillari Modrinth'dan so'raladi, o'rnatishdan oldin o'yinchidan so'raladi.
 - Mojang rasmlari, logotipi, shriftlari, musiqasi va boshqa modlarning kodi olinmaydi.
+- Egasining modi (`Owner`): kodi yoki undan olingan qiymat repozitoriyga, hujjatga, PR ga, jurnalga yozilmaydi; u faqat egasining kompyuterida, `~/.gradle/gradle.properties` dagi `visudoOwner` da. Mod faqat egasining o'z olamida yuklanadi: serverda, xonada va do'stlarga ochiq olamda hech qachon. Uni tekshiruvdan yashiradigan kod yozilmaydi.
+- Boshqa o'yinchidan kelgan skin faqat 64x64 PNG, 64 KB gacha bo'lsa o'yinga beriladi (`Skins.checked`).
 - Token va kalitlar repozitoriyga, jurnalga yoki xato matniga tushmaydi.
 - `core` va `ui` Android 8 da ham ishlashi kerak: `java.net.http`, AWT, Swing va yangi Java metodlari ishlatilmaydi. Regex'da `}` belgisi `\\}` deb yoziladi, Android aks holda xato beradi.
 - Amethyst-Android kodi repozitoriyga ko'chirilmaydi, o'zgarish `engine/patches` ga yoziladi (LGPL-3.0, `engine/README.md`).

@@ -14,6 +14,8 @@ public final class BuildInfo {
     public static final String VISUDO_SERVER;
     /** Only in test builds (-Pdemo=true): the game's own demo opens without an account. */
     public static final boolean DEMO;
+    /** See {@link Owner}; empty in every build that was not made by the owner. */
+    static final String OWNER;
 
     static {
         Properties p = new Properties();
@@ -25,6 +27,7 @@ public final class BuildInfo {
         VERSION = p.getProperty("version", "dev").trim();
         MICROSOFT_CLIENT_ID = p.getProperty("microsoft.clientId", "").trim();
         VISUDO_SERVER = Visudo.address(p.getProperty("visudo.server", "").trim());
+        OWNER = p.getProperty("owner", "").trim();
         DEMO = Boolean.parseBoolean(p.getProperty("demo", "false").trim());
     }
 

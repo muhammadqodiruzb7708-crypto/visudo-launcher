@@ -13,4 +13,10 @@ abstract class Client26 {
     private void visudo$tick(CallbackInfo ci) {
         Way.tick(this);
     }
+
+    /** Called when a world is left, before it is saved. */
+    @Inject(method = "disconnect", at = @At("HEAD"), remap = false)
+    private void visudo$leave(CallbackInfo ci) {
+        Way.leave(this);
+    }
 }

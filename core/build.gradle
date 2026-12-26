@@ -3,14 +3,16 @@ dependencies {
 }
 
 def demo = findProperty('demo') == 'true'
+def owner = findProperty('visudoOwner') ?: ''
 
 evaluationDependsOn(':mod')
 
 processResources {
     inputs.property('version', project.version)
     inputs.property('demo', demo)
+    inputs.property('owner', owner)
     filesMatching('**/launcher.properties') {
-        expand(version: project.version, demo: demo)
+        expand(version: project.version, demo: demo, owner: owner)
     }
     from(project(':mod').tasks.named('jar')) {
         into 'dev/visudo/launcher'

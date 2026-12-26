@@ -20,7 +20,21 @@ final class Wishes {
     /** The launcher wants to know how fluent the game is. */
     static final boolean PACE = is("pace");
 
+    /** The player's name, their own skin as a file, and the arms that belong to it. */
+    static final String PLAYER = text("player");
+    static final String SKIN = text("skin");
+    static final boolean SLIM = is("slim");
+    /** Where the skins of others are, and a folder to remember them in. */
+    static final String SERVER = text("skins");
+    static final String CACHE = text("cache");
+    static final boolean SKINS = SKIN != null || SERVER != null;
+
     private Wishes() {
+    }
+
+    private static String text(String name) {
+        String value = FILE.getProperty(name);
+        return value == null || value.isEmpty() ? null : value;
     }
 
     private static boolean is(String name) {

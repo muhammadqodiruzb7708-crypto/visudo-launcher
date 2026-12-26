@@ -21,6 +21,8 @@ public final class Settings {
     /** The camera flies down into the world when it opens. */
     public boolean flight = true;
     public Graphics graphics = Graphics.KEEP;
+    /** How many chunks far land is shown, with a mod; 0 = as far as the game itself does. */
+    public int horizon;
     /** Percent of the screen's own resolution the game is drawn in; 0 = decide from the phone. Only on phones. */
     public int resolution;
     /** The last server joined, for the "continue" button. */
@@ -28,6 +30,8 @@ public final class Settings {
     public long lastServerTime;
     /** Puts the player's Visudo skin, and other players', into the game with a small mod. */
     public boolean skins = true;
+    /** The owner's own mod is used in their worlds. */
+    public boolean owner = true;
     /** Who finds the player's world when it is opened to LAN; needs the Visudo server. */
     public Share share = Share.ALL;
     /** Opens the player's own worlds to LAN by themselves as soon as they are entered. */
@@ -42,6 +46,8 @@ public final class Settings {
     /** Percent of the usual size. */
     public int buttonSize = 100;
     public int buttonOpacity = 100;
+    /** The picture behind the menu and its colors. */
+    public Look look = new Look();
     /** Counts how often the player asked for fresh buttons, throwing away own changes. */
     public int buttonRevision;
     /** Version of the big "play" button; empty = the newest release. */
@@ -67,6 +73,8 @@ public final class Settings {
         if (s.server == null) {
             s.server = "";
         }
+        s.look = Look.checked(s.look);
+        s.horizon = Math.max(0, Math.min(256, s.horizon));
         if (s.graphics == null) {
             s.graphics = Graphics.KEEP;
         }
