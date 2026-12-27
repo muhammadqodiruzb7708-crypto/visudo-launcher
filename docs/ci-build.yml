@@ -1,0 +1,45 @@
+# Bu fayl ishlashi uchun .github/workflows/build.yml ga ko'chirilishi kerak (buni repozitoriy egasi qiladi).
+name: build
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: linux }
+          - { os: windows-2025, name: windows }
+          - { os: macos-15, name: macos }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'microsoft'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.8.2'
+      - name: build and unit tests
+        run: gradle build --no-daemon --console=plain
+      - name: program with its own Java
+        run: gradle :desktop:appImage --no-daemon --console=plain
+      # Packed by hand: an uploaded folder would lose its "executable" marks.
+      - name: pack
+        shell: bash
+        run: tar -czf "VisudoLauncher-${{ matrix.name }}.tar.gz" -C desktop/build/app .
+      - uses: actions/upload-artifact@v5
+        with:
+          name: VisudoLauncher-${{ matrix.name }}
+          path: VisudoLauncher-*.tar.gz
+      - uses: actions/upload-artifact@v5
+        if: matrix.name == 'linux'
+        with:
+          name: visudo-launcher-jar
+          path: desktop/build/dist/*.jar

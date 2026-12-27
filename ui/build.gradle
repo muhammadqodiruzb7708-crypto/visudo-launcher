@@ -1,0 +1,67 @@
+dependencies {
+    api project(':core')
+    api "com.badlogicgames.gdx:gdx:$gdxVersion"
+    api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    // Reads Patrick's voice (LGPL). The desktop part of libGDX brings the same file; Android would not have it.
+    implementation "com.badlogicgames.jlayer:jlayer:1.0.1-gdx"
+}
+
+// The fonts (SIL Open Font License) and the icons (ISC) are fetched once from where they are published and checked by
+// hash, so no binary files live in this repository.
+def fontsCommit = 'ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9'
+def fonts = [
+        'PixelifySans.ttf': ['ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf', '9ba86cd010a4de309d263ceff8e8044092c9db7efda869620cb9ff1c4389e8a5'],
+        'OFL-PixelifySans.txt': ['ofl/pixelifysans/OFL.txt', 'b66ba46f511a851ab09998b5a5a9fdbb102545a3864cb993095e1745996873a7']
+]
+def packages = [
+        ['https://registry.npmjs.org/@expo-google-fonts/manrope/-/manrope-0.4.3.tgz', '9e9f425e5f7cae303296c7d5078abeb8adef56e69cbb7fbc660acb6acae00906',
+         ['package/500Medium/Manrope_500Medium.ttf': 'Manrope-Medium.ttf', 'package/700Bold/Manrope_700Bold.ttf': 'Manrope-Bold.ttf',
+          'package/LICENSE_FONT': 'OFL-Manrope.txt']],
+        ['https://registry.npmjs.org/lucide-static/-/lucide-static-1.96.0.tgz', '55faf332b704730797ac13af8158324f35ac6e700076f9850c537d342a21ee58',
+         ['package/font/lucide.ttf': 'Lucide.ttf', 'package/LICENSE': 'ISC-Lucide.txt']]
+]
+
+def fetchFonts = tasks.register('fetchFonts') {
+    def out = layout.buildDirectory.dir('fonts')
+    inputs.property('fonts', fonts.toString() + fontsCommit + packages)
+    outputs.dir(out)
+    def archives = project.services.get(ArchiveOperations)
+    def temporary = temporaryDir
+    doLast {
+        def get = { String url, String expected ->
+            byte[] data = new URI(url).toURL().bytes
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(data).encodeHex().toString()
+            if (hash != expected) {
+                throw new GradleException("$url: unexpected hash $hash")
+            }
+            return data
+        }
+        def put = { String name, byte[] data ->
+            def file = out.get().file("visudo/fonts/$name").asFile
+            file.parentFile.mkdirs()
+            file.bytes = data
+        }
+        out.get().asFile.deleteDir()
+        fonts.each { name, source ->
+            put(name, get("https://raw.githubusercontent.com/google/fonts/$fontsCommit/${source[0]}", source[1]))
+        }
+        packages.each { url, hash, files ->
+            def archive = new File(temporary, url.substring(url.lastIndexOf('/') + 1))
+            archive.bytes = get(url, hash)
+            archives.tarTree(archives.gzip(archive)).visit { entry ->
+                if (files.containsKey(entry.path)) {
+                    put(files[entry.path], entry.file.bytes)
+                }
+            }
+        }
+    }
+}
+
+sourceSets.main.resources.srcDir(fetchFonts)
+
+processResources {
+    dependsOn ':desktop:icons'
+    from(rootProject.file('desktop/build/icons')) {
+        include 'visudo/logo.png'
+    }
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Starts the program inside an AppImage.
+here="$(dirname "$(readlink -f "$0")")"
+exec "$here/usr/lib/visudo-launcher/bin/VisudoLauncher" "$@"

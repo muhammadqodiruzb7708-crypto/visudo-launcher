@@ -1,0 +1,148 @@
+// The Linux packages, built on a 64 bit Linux: gradle :desktop:linuxPackages
+//   VisudoLauncher-x86_64.AppImage   one file that runs on any distribution (needs "mksquashfs")
+//   visudo-launcher_amd64.deb        for Debian, Ubuntu, Mint (needs "dpkg-deb")
+// Temurin's Java is used and not the one of this computer: that one may need libraries other distributions do not have.
+def jdkName = 'OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz'
+def jdkUrl = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/$jdkName"
+def jdkHash = 'bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e'
+// The small starter in front of every AppImage; it brings its own FUSE.
+def starterUrl = 'https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64'
+def starterHash = '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d'
+def cache = new File(gradle.gradleUserHomeDir, 'visudo')
+def work = layout.buildDirectory.dir('linux').get().asFile
+def dist = layout.buildDirectory.dir('dist').get().asFile
+def linux = file('linux')
+def modules = 'java.base,java.desktop,java.logging,java.management,jdk.management,jdk.unsupported,jdk.crypto.ec,jdk.zipfs'
+
+def hashOf = { File f ->
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    f.eachByte(1 << 16) { bytes, n -> digest.update(bytes, 0, n) }
+    digest.digest().encodeHex().toString()
+}
+
+def download = { String url, File to, String hash ->
+    if (!to.exists() || hashOf(to) != hash) {
+        to.parentFile.mkdirs()
+        new URI(url).toURL().withInputStream { input -> to.withOutputStream { it << input } }
+        if (hashOf(to) != hash) {
+            to.delete()
+            throw new GradleException("$url is damaged")
+        }
+    }
+}
+
+def execute = { List<?> command, Map<String, String> env = [:] ->
+    def builder = new ProcessBuilder(command.collect { it.toString() }).redirectErrorStream(true)
+    builder.environment().putAll(env)
+    def process = builder.start()
+    def text = process.inputStream.text
+    if (process.waitFor() != 0) {
+        throw new GradleException("${command[0]}: $text")
+    }
+}
+
+def linuxImage = tasks.register('linuxImage') {
+    dependsOn 'fatJar'
+    def jar = new File(dist, "visudo-launcher-${project.version}.jar")
+    inputs.file(jar)
+    outputs.dir("$work/image")
+    doLast {
+        def packed = new File(cache, jdkName)
+        download(jdkUrl, packed, jdkHash)
+        def jdk = new File(work, 'jdk')
+        if (!new File(jdk, 'bin/jpackage').exists()) {
+            jdk.mkdirs()
+            execute(['tar', 'xzf', packed, '-C', jdk, '--strip-components=1'])
+        }
+        def input = new File(work, 'input')
+        [input, new File(work, 'image'), new File(work, 'runtime')].each { it.deleteDir() }
+        input.mkdirs()
+        new File(input, jar.name).bytes = jar.bytes
+        execute(["$jdk/bin/jlink", '--add-modules', modules, '--strip-debug', '--no-header-files', '--no-man-pages',
+                 '--compress', 'zip-6', '--output', "$work/runtime"])
+        execute(["$jdk/bin/jpackage", '--type', 'app-image', '--name', 'VisudoLauncher', '--app-version', project.version,
+                 '--vendor', 'MQAH', '--runtime-image', "$work/runtime", '--input', input, '--main-jar', jar.name,
+                 '--dest', "$work/image"])
+    }
+}
+
+/** The program and everything the desktop wants to know about it, below one folder. */
+def lay = { File root ->
+    root.deleteDir()
+    def lib = new File(root, 'usr/lib')
+    lib.mkdirs()
+    execute(['cp', '-a', "$work/image/VisudoLauncher", "$lib/visudo-launcher"])
+    def icon = layout.buildDirectory.file('icons/visudo/icon.png').get().asFile
+    def share = new File(root, 'usr/share')
+    ['applications', 'icons/hicolor/256x256/apps'].each { new File(share, it).mkdirs() }
+    new File(share, 'icons/hicolor/256x256/apps/visudo-launcher.png').bytes = icon.bytes
+    new File(share, 'applications/visudo-launcher.desktop').bytes = new File(linux, 'visudo-launcher.desktop').bytes
+}
+
+def appImageFile = tasks.register('linuxAppImage') {
+    dependsOn linuxImage, 'icons'
+    def out = new File(dist, 'VisudoLauncher-x86_64.AppImage')
+    outputs.file(out)
+    outputs.upToDateWhen { false }
+    doLast {
+        def starter = new File(cache, 'appimage-runtime-x86_64-20251108')
+        download(starterUrl, starter, starterHash)
+        def root = new File(work, 'AppDir')
+        lay(root)
+        def run = new File(root, 'AppRun')
+        run.bytes = new File(linux, 'AppRun').bytes
+        run.setExecutable(true, false)
+        ['usr/share/applications/visudo-launcher.desktop', 'usr/share/icons/hicolor/256x256/apps/visudo-launcher.png'].each {
+            def from = new File(root, it)
+            new File(root, from.name).bytes = from.bytes
+        }
+        java.nio.file.Files.createSymbolicLink(new File(root, '.DirIcon').toPath(), java.nio.file.Path.of('visudo-launcher.png'))
+        def packed = new File(work, 'app.squashfs')
+        packed.delete()
+        execute(['mksquashfs', root, packed, '-root-owned', '-noappend', '-comp', 'zstd', '-Xcompression-level', '19', '-b', '256K', '-quiet'])
+        out.withOutputStream { stream ->
+            stream << starter.bytes
+            packed.withInputStream { stream << it }
+        }
+        out.setExecutable(true, false)
+    }
+}
+
+def deb = tasks.register('linuxDeb') {
+    dependsOn linuxImage, 'icons'
+    def out = new File(dist, 'visudo-launcher_amd64.deb')
+    outputs.file(out)
+    outputs.upToDateWhen { false }
+    doLast {
+        def root = new File(work, 'deb')
+        lay(root)
+        def bin = new File(root, 'usr/bin')
+        bin.mkdirs()
+        java.nio.file.Files.createSymbolicLink(new File(bin, 'visudo-launcher').toPath(),
+                java.nio.file.Path.of('../lib/visudo-launcher/bin/VisudoLauncher'))
+        def about = new File(root, 'DEBIAN')
+        about.mkdirs()
+        long size = 0
+        root.eachFileRecurse(groovy.io.FileType.FILES) { size += it.length() }
+        new File(about, 'control').text = """\
+Package: visudo-launcher
+Version: ${project.version}
+Architecture: amd64
+Maintainer: MQAH <visudo-launcher@users.noreply.github.com>
+Installed-Size: ${size.intdiv(1024)}
+Depends: libc6, libgl1, libx11-6
+Recommends: xdg-utils
+Section: games
+Priority: optional
+Description: Free launcher for Minecraft: Java Edition
+ Starts every version of the game, finds mods, and opens worlds for friends.
+ Not a product of Mojang or Microsoft.
+"""
+        execute(['chmod', '-R', 'u=rwX,go=rX', root])
+        execute(['dpkg-deb', '--root-owner-group', '-Zxz', '--build', root, out])
+    }
+}
+
+tasks.register('linuxPackages') {
+    dependsOn appImageFile, deb
+}

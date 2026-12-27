@@ -1,0 +1,54 @@
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex 'com\\.android.*'
+                includeGroupByRegex 'com\\.google.*'
+                includeGroupByRegex 'androidx.*'
+            }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex 'com\\.android.*'
+                includeGroupByRegex 'com\\.google.*'
+                includeGroupByRegex 'androidx.*'
+            }
+        }
+        mavenCentral()
+        // The tool our own small mod is built with.
+        exclusiveContent {
+            forRepository {
+                maven { url = 'https://maven.fabricmc.net' }
+            }
+            filter {
+                includeGroup 'net.fabricmc'
+            }
+        }
+        // Small Android widgets of the engine; nothing else may come from there.
+        exclusiveContent {
+            forRepository {
+                maven { url = 'https://jitpack.io' }
+            }
+            filter {
+                includeGroup 'com.github.PojavLauncherTeam'
+                includeGroup 'com.github.Mathias-Boulay'
+                includeGroup 'com.github.duanhong169'
+            }
+        }
+    }
+}
+
+rootProject.name = 'visudo-launcher'
+include 'mod', 'core', 'ui', 'desktop'
+
+// The Android part needs the Android SDK; everything else builds without it.
+if (System.getenv('ANDROID_HOME') || file('local.properties').exists()) {
+    include 'android', 'engine'
+}

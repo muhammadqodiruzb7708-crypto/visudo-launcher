@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "visudo_entry",
+  "version": "${version}",
+  "name": "Visudo Launcher",
+  "description": "Visudo Launcherning o'yin ichidagi qismi: kirish kamerasi, launcherga qaytish, skinlar.",
+  "authors": ["MQAH"],
+  "environment": "client",
+  "mixins": ["visudo-entry.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.14.0"
+  }
+}
